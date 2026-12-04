@@ -1,0 +1,15 @@
+{
+  "name": "pixel-herd-studio",
+  "private": true,
+  "type": "module",
+  "description": "CS4680 A5: verification tools for the studio's roguelike",
+  "scripts": {
+    "check": "node scripts/check-game.mjs",
+    "check:levels": "node scripts/check-game.mjs --levels",
+    "playtest": "node scripts/playtest.mjs",
+    "verify": "node scripts/check-game.mjs && node scripts/playtest.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}
