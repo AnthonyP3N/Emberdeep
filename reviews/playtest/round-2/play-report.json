@@ -1,0 +1,995 @@
+{
+  "game": "output/game/index.html",
+  "date": "2026-12-05T00:57:15.277Z",
+  "verdict": "PASS",
+  "results": [
+    {
+      "pass": true,
+      "name": "page opens on the title screen (file://)",
+      "detail": "screen=title"
+    },
+    {
+      "pass": true,
+      "name": "'?' on the title opens help without typing into the seed box",
+      "detail": "seed=MX9PC2KH"
+    },
+    {
+      "pass": true,
+      "name": "the key that closes help ('x') is swallowed (not typed into the seed)",
+      "detail": "seed=MX9PC2KH"
+    },
+    {
+      "pass": true,
+      "name": "Shift+M on the title toggles sound (stored muted true then false)",
+      "detail": "before=null after1=true after2=false"
+    },
+    {
+      "pass": true,
+      "name": "plain 'm' on the title types M into the seed and does not mute (dev assumption)",
+      "detail": "seed=R1QAM"
+    },
+    {
+      "pass": true,
+      "name": "Enter starts Floor 1 with the typed seed",
+      "detail": "screen=playing seed=R1QAM"
+    },
+    {
+      "pass": true,
+      "name": "start meters HP 10/10, MP 6/10, Torch 300 (design 6.1)",
+      "detail": "hp 10/10 mp 6/10 torch 300"
+    },
+    {
+      "pass": true,
+      "name": "state().spells lists Ember Bolt 3 and Shadow Step 4 at start",
+      "detail": "[{\"slot\":0,\"name\":\"Ember Bolt\",\"cost\":3},{\"slot\":1,\"name\":\"Shadow Step\",\"cost\":4}]"
+    },
+    {
+      "pass": true,
+      "name": "nothing changes while idle for 1.5 s (G3, AC-05)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "'Space' waits: +1 turn, +1 MP, -1 Torch (AC-07, R7)",
+      "detail": "mp 6->7 torch 300->299"
+    },
+    {
+      "pass": true,
+      "name": "'.' waits: +1 turn, +1 MP, -1 Torch (AC-07, R7)",
+      "detail": "mp 7->8 torch 299->298"
+    },
+    {
+      "pass": true,
+      "name": "Arrows, WASD, h j k l and y u b n each move 1 tile and cost 1 turn",
+      "detail": "15 keys tested"
+    },
+    {
+      "pass": true,
+      "name": "staging: found a quiet Floor 1 seed (no enemy within 8 tiles, 5-tile straight line from the start)",
+      "detail": "{\"seed\":\"QAQ0\",\"line\":{\"dx\":-1,\"dy\":0}}"
+    },
+    {
+      "pass": true,
+      "name": "staged an awake Grave Rat next to the knight",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "the adjacent rat bites for exactly 1 (R1)",
+      "detail": "hp 10->9"
+    },
+    {
+      "pass": true,
+      "name": "right after the hit effects are running (flash / -1 / shake)",
+      "detail": "{\"shake\":1.985333333214124,\"active\":4}"
+    },
+    {
+      "pass": true,
+      "name": "screen shake is exactly 0 by 300 ms after the hit (AC-16: 0 within 250 ms)",
+      "detail": "{\"shake\":0,\"active\":2} at 307 ms"
+    },
+    {
+      "pass": true,
+      "name": "1 s after the hit: shake 0 and no effect running",
+      "detail": "{\"shake\":0,\"active\":0}"
+    },
+    {
+      "pass": true,
+      "name": "bump melee kills the 2-HP rat with the 2-dmg sword and gives +2 MP (AC-07)",
+      "detail": "mp 7->9; You slay the Grave Rat."
+    },
+    {
+      "pass": true,
+      "name": "an unlearned spell key logs 'You have not learned that spell.' (no turn)",
+      "detail": "You have not learned that spell."
+    },
+    {
+      "pass": true,
+      "name": "Ember Bolt with 2 MP: no targeting, no turn, log says why",
+      "detail": "Not enough MP (3 needed)."
+    },
+    {
+      "pass": true,
+      "name": "'1' enters TARGETING for Ember Bolt (no MP or turn spent)",
+      "detail": "screen=targeting"
+    },
+    {
+      "pass": true,
+      "name": "Esc cancels Ember Bolt with no MP or turn spent (AC-08)",
+      "detail": "mp 10->10 turn 0->0"
+    },
+    {
+      "pass": true,
+      "name": "right-click cancels Ember Bolt with no MP or turn spent",
+      "detail": "screen=playing mp 10 turn 0"
+    },
+    {
+      "pass": true,
+      "name": "casting Ember Bolt spends exactly 3 MP and 1 turn",
+      "detail": "mp 10->7 turn 0->1"
+    },
+    {
+      "pass": true,
+      "name": "a movement key pressed during the bolt animation is ignored (AC-05)",
+      "detail": "player 24,17"
+    },
+    {
+      "pass": true,
+      "name": "Ember Bolt auto-aims at the nearest rat on a line, kills it (4 dmg) and stops there: the rat behind is untouched",
+      "detail": "[{\"type\":\"Grave Rat\",\"x\":22,\"y\":17,\"hp\":2}]"
+    },
+    {
+      "pass": true,
+      "name": "'2' enters TARGETING for Shadow Step (no MP or turn spent)",
+      "detail": "screen=targeting"
+    },
+    {
+      "pass": true,
+      "name": "Esc cancels Shadow Step with no MP or turn spent (AC-08)",
+      "detail": "mp 10->10 turn 0->0"
+    },
+    {
+      "pass": true,
+      "name": "right-click cancels Shadow Step with no MP or turn spent",
+      "detail": "screen=playing mp 10 turn 0"
+    },
+    {
+      "pass": true,
+      "name": "Shadow Step on a wall: 'No footing there.', stays in TARGETING, no MP",
+      "detail": "No footing there."
+    },
+    {
+      "pass": true,
+      "name": "Shadow Step to a visible empty tile 4 away teleports there for exactly 4 MP and 1 turn",
+      "detail": "player 20,17 target 20,17 mp 10->6"
+    },
+    {
+      "pass": true,
+      "name": "the Frost Ward and Mending Light tomes add spells 3 and 4 with costs 5 and 4",
+      "detail": "[{\"slot\":0,\"name\":\"Ember Bolt\",\"cost\":3},{\"slot\":1,\"name\":\"Shadow Step\",\"cost\":4},{\"slot\":2,\"name\":\"Frost Ward\",\"cost\":5},{\"slot\":3,\"name\":\"Mending Light\",\"cost\":4}]"
+    },
+    {
+      "pass": true,
+      "name": "'3' enters TARGETING for Frost Ward (no MP or turn spent)",
+      "detail": "screen=targeting"
+    },
+    {
+      "pass": true,
+      "name": "Esc cancels Frost Ward with no MP or turn spent (AC-08)",
+      "detail": "mp 10->10 turn 0->0"
+    },
+    {
+      "pass": true,
+      "name": "right-click cancels Frost Ward with no MP or turn spent",
+      "detail": "screen=playing mp 10 turn 0"
+    },
+    {
+      "pass": true,
+      "name": "Frost Ward: 5 MP, kills the adjacent rat, 3 dmg to the Wisp and breaks its ward",
+      "detail": "mp 10->5; [{\"type\":\"Warded Wisp\",\"x\":23,\"y\":17,\"hp\":2}]"
+    },
+    {
+      "pass": true,
+      "name": "the stunned Wisp loses 2 actions (no damage on the cast turn and the next), then burns for 2",
+      "detail": "hp cast 10, +1 10, +2 8"
+    },
+    {
+      "pass": true,
+      "name": "after the spell the unwarded Wisp takes melee damage (2 HP left -> slain)",
+      "detail": "You slay the Warded Wisp."
+    },
+    {
+      "pass": true,
+      "name": "'4' enters TARGETING for Mending Light (no MP or turn spent)",
+      "detail": "screen=targeting"
+    },
+    {
+      "pass": true,
+      "name": "Esc cancels Mending Light with no MP or turn spent (AC-08)",
+      "detail": "mp 10->10 turn 4->4"
+    },
+    {
+      "pass": true,
+      "name": "right-click cancels Mending Light with no MP or turn spent",
+      "detail": "screen=playing mp 10 turn 4"
+    },
+    {
+      "pass": true,
+      "name": "Mending Light: +3 HP (5 -> 8) for exactly 4 MP and 1 turn",
+      "detail": "hp 8 mp 10->6"
+    },
+    {
+      "pass": true,
+      "name": "staging: found a Floor 1 seed with a potion, a scroll and a third unknown item",
+      "detail": "QAI2"
+    },
+    {
+      "pass": true,
+      "name": "stepping on an unknown potion picks it up as part of the move (no extra turn) and logs it",
+      "detail": "You enter the Flooded Cellars. | You pick up a Verdant Potion."
+    },
+    {
+      "pass": true,
+      "name": "QA-06: the potion pickup log reads 'You pick up a Verdant Potion.' (design 8.2)",
+      "detail": "You enter the Flooded Cellars. | You pick up a Verdant Potion."
+    },
+    {
+      "pass": true,
+      "name": "the picked-up potion is not identified (design 8.4)",
+      "detail": "{\"slot\":0,\"category\":\"potion\",\"name\":\"Verdant Potion\",\"known\":false,\"throwable\":true}"
+    },
+    {
+      "pass": true,
+      "name": "stepping on an unknown scroll picks it up as part of the move (no extra turn) and logs it",
+      "detail": "You enter the Flooded Cellars. | You pick up a Verdant Potion. | You pick up a Scroll 'VOTHTIR VOTHDRA'."
+    },
+    {
+      "pass": true,
+      "name": "QA-06: the scroll pickup log reads 'You pick up a Scroll 'VOTHTIR VOTHDRA'.' (design 8.2)",
+      "detail": "You enter the Flooded Cellars. | You pick up a Verdant Potion. | You pick up a Scroll 'VOTHTIR VOTHDRA'."
+    },
+    {
+      "pass": true,
+      "name": "the picked-up scroll is not identified (design 8.4)",
+      "detail": "{\"slot\":1,\"category\":\"scroll\",\"name\":\"Scroll 'VOTHTIR VOTHDRA'\",\"known\":false,\"throwable\":false}"
+    },
+    {
+      "pass": true,
+      "name": "using the unknown potion (I + 1) takes 1 turn and logs '<name> is <type> - IDENTIFIED!'",
+      "detail": "Verdant Potion is Mend Wounds - IDENTIFIED!"
+    },
+    {
+      "pass": true,
+      "name": "using the unknown scroll (E + 2) takes 1 turn and logs '<name> is <type> - IDENTIFIED!'",
+      "detail": "Scroll 'VOTHTIR VOTHDRA' is Clairvoyance - IDENTIFIED!"
+    },
+    {
+      "pass": true,
+      "name": "an unknown floor item is available for the full-pack test",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "with a full pack, stepping on an item leaves it there unidentified: 'Pack full. G uses it here.'",
+      "detail": "Pack full. G uses it here."
+    },
+    {
+      "pass": true,
+      "name": "G on it with a full pack uses it on the spot (1 turn) and identifies it (design 8.4)",
+      "detail": "You enter the Ossuary. | Pack full. G uses it here. | You drink Azure Potion. | Azure Potion is Mana Surge - IDENTIFIED!"
+    },
+    {
+      "pass": true,
+      "name": "QA-02: after I + 1 uses an item, '2' enters Shadow Step targeting (no turn, no MP, no second item used)",
+      "detail": "I+1: turn 0->1, pack 3->2; then '2': screen targeting, turn 1, mp 10, pack 2"
+    },
+    {
+      "pass": true,
+      "name": "QA-02: the same after E + 2 (the pack closes; '2' aims Shadow Step)",
+      "detail": "E+2: turn 1->2, pack 2->1; then '2': screen targeting, pack 1"
+    },
+    {
+      "pass": true,
+      "name": "an empty pack slot does nothing (no turn) and the pack stays open for a real item (design 3)",
+      "detail": "I+5: turn 2->2; then 3: pack 1->0, turn 3"
+    },
+    {
+      "pass": true,
+      "name": "a given potion is unknown and throwable",
+      "detail": "{\"slot\":0,\"category\":\"potion\",\"name\":\"Crimson Potion\",\"known\":false,\"throwable\":true}"
+    },
+    {
+      "pass": true,
+      "name": "T then the potion's number enters throw aiming (no turn)",
+      "detail": "screen=targeting"
+    },
+    {
+      "pass": true,
+      "name": "Esc cancels the throw; the potion stays in the pack",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "the throw costs 1 turn, destroys the potion and logs the splash clue without the name",
+      "detail": "You enter the Flooded Cellars. | The potion shatters. The splash shudders. | You hit the Grave Rat for 1."
+    },
+    {
+      "pass": true,
+      "name": "the potion stops at the first rat (2 -> 1 HP); the rat behind it is untouched (AC-18)",
+      "detail": "[{\"type\":\"Grave Rat\",\"x\":23,\"y\":17,\"hp\":1},{\"type\":\"Grave Rat\",\"x\":22,\"y\":17,\"hp\":2}]"
+    },
+    {
+      "pass": true,
+      "name": "throwing does not identify (design 8.4, rules.throwIdentifies false)",
+      "detail": "You enter the Flooded Cellars. | The potion shatters. The splash shudders. | You hit the Grave Rat for 1."
+    },
+    {
+      "pass": true,
+      "name": "after the throw a new Haste potion is still unknown",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "GAME_TEST.rules matches design 8.4",
+      "detail": "{\"hasThrow\":true,\"throwIdentifies\":false,\"throwRange\":6}"
+    },
+    {
+      "pass": true,
+      "name": "T + a scroll: 'Only potions can be thrown.' (no turn, scroll kept)",
+      "detail": "Only potions can be thrown."
+    },
+    {
+      "pass": true,
+      "name": "a thrown Mana Surge hits the Wisp for 1 and breaks its ward (counts as a spell hit)",
+      "detail": "You enter the Flooded Cellars. | The potion shatters. The splash crackles with mana. | The Warded Wisp's ward breaks. | You hit the Warded Wisp for 1."
+    },
+    {
+      "pass": true,
+      "name": "Mend Wounds: +4 HP (5 -> 9), identified on use",
+      "detail": "hp 9"
+    },
+    {
+      "pass": true,
+      "name": "identification covers every later copy of the type",
+      "detail": "Potion of Mend Wounds"
+    },
+    {
+      "pass": true,
+      "name": "Mend Wounds at full HP: max HP 10 -> 11 and full heal",
+      "detail": "hp 11/11"
+    },
+    {
+      "pass": true,
+      "name": "Mana Surge: +5 MP (3 -> 8)",
+      "detail": "mp 8"
+    },
+    {
+      "pass": true,
+      "name": "Haste: the adjacent rat bites on turns 2, 4 and 6 only, then every turn again (design 8.1)",
+      "detail": "bites per turn 0,1,0,1,0,1,1"
+    },
+    {
+      "pass": true,
+      "name": "Confusion: the next 4 moves are mirrored, the 5th is normal (design 8.1: 4 turns)",
+      "detail": "moves -1,0 1,0 -1,0 1,0 1,0 from 24,17"
+    },
+    {
+      "pass": true,
+      "name": "Stoneskin: the rat's 1-dmg bite deals 0 on the read turn",
+      "detail": "You enter the Flooded Cellars. | You read Scroll 'TIRDRA ZUNMOR'. | Scroll 'TIRDRA ZUNMOR' is Stoneskin - IDENTIFIED! | The Grave Rat bites you for 0."
+    },
+    {
+      "pass": true,
+      "name": "Thunderclap: 2 dmg to self (10 -> 8) and 3 to the adjacent rat (slain)",
+      "detail": "hp 8"
+    },
+    {
+      "pass": true,
+      "name": "Thunderclap at 1 HP leaves the knight at 1 HP (no cyanide, R2)",
+      "detail": "hp 1 screen playing"
+    },
+    {
+      "pass": true,
+      "name": "Rust: the knight's melee drops to 1 dmg (rat 2 -> 1 HP)",
+      "detail": "Scroll 'VOTHVOTH MORARA' is Rust - IDENTIFIED! | The Grave Rat bites you for 1. | You hit the Grave Rat for 1. | The Grave Rat bites you for 1."
+    },
+    {
+      "pass": true,
+      "name": "Clairvoyance: a far, never-seen wall becomes drawn (remembered)",
+      "detail": "wall 46,14 lum 0 -> 17.7"
+    },
+    {
+      "pass": true,
+      "name": "after 3 scroll types are read, the 4th is identified by elimination (design 8.3 clue 4)",
+      "detail": "Scroll 'TIRDRA ZUNMOR' is Stoneskin - IDENTIFIED! | You read Scroll 'VOTHVOTH MORARA'. | Scroll 'VOTHVOTH MORARA' is Rust - IDENTIFIED! | Scroll 'ARAKEL NEMULK' is Thunderclap by elimination - IDENTIFIED!"
+    },
+    {
+      "pass": true,
+      "name": "disguises are fixed per seed and differ between seeds (R3)",
+      "detail": "Amber Potion / Scroll 'ULKULK VOTHKEL' ; Amber Potion / Scroll 'TIRTIR ULKTIR' ; Crimson Potion / Scroll 'VOTHVOTH NEMKEL' ; Azure Potion / Scroll 'SEPITH KELARA' ; Amber Potion / Scroll 'ULKULK VOTHKEL'"
+    },
+    {
+      "pass": true,
+      "name": "300 waits drain the Torch from 300 to 0 (1 per turn, waiting included)",
+      "detail": "torch 0 turn 300 hp 10"
+    },
+    {
+      "pass": true,
+      "name": "Torch warnings at 100, 50 and 0 (design 6.1)",
+      "detail": "{\"0\":\"Darkness swallows you.\",\"50\":\"The flame is failing!\",\"100\":\"Your torch gutters.\"}"
+    },
+    {
+      "pass": true,
+      "name": "at Torch 0 a tile 1 away stays lit and a tile 4 away goes dim (FOV radius 2)",
+      "detail": "26.8 / 10.4"
+    },
+    {
+      "pass": true,
+      "name": "at Torch 0 the dark takes exactly 1 HP every 5 turns (5th and 10th dark turn)",
+      "detail": "10,10,10,9,9,9,9,9,8,8"
+    },
+    {
+      "pass": true,
+      "name": "an Oil Flask refills +80 (0 -> 80, then -1 for the turn)",
+      "detail": "torch 79"
+    },
+    {
+      "pass": true,
+      "name": "with the Torch relit the tile 4 away is lit again",
+      "detail": "10.4 -> 27.2"
+    },
+    {
+      "pass": true,
+      "name": "Oil Flask refills cap at 300 (then -1 for the turn)",
+      "detail": "torch 299"
+    },
+    {
+      "pass": true,
+      "name": "walked to the Floor 1 stairs with real keys (god mode only for the walk)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "'>' on the stairs starts the transition to Floor 2 (1 turn)",
+      "detail": "screen=transition"
+    },
+    {
+      "pass": true,
+      "name": "the transition ends by itself in about 0.8 s and Floor 2 logs its name",
+      "detail": "825 ms"
+    },
+    {
+      "pass": true,
+      "name": "Floor 2 has the guaranteed tome and weapon on the floor",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "stepping on the tome learns Frost Ward at once (no pack slot)",
+      "detail": "Enter to descend the stairs. | You enter the Ossuary. | You pick up an Amber Potion. | You learn Frost Ward (key 3)."
+    },
+    {
+      "pass": true,
+      "name": "stepping on the Longsword does not pick it up: 'Longsword (3 dmg) here - press G to equip.'",
+      "detail": "Longsword (3 dmg) here - press G to equip."
+    },
+    {
+      "pass": true,
+      "name": "G equips the Longsword (1 turn); the Chipped Sword crumbles",
+      "detail": "You learn Frost Ward (key 3). | Enter to descend the stairs. | Longsword (3 dmg) here - press G to equip. | You equip the Longsword. The Chipped Sword crumbles."
+    },
+    {
+      "pass": true,
+      "name": "Enter descends and a second Enter skips the transition at once",
+      "detail": "walk true at 40,7 exit 40,7; after Enter transition F3; after 2nd Enter playing F3; You equip the Longsword. The Chipped Sword crumbles. | You slay the Grave Rat. | Enter to descend the stairs. | You enter the Sunken Chapel."
+    },
+    {
+      "pass": true,
+      "name": "QA-05: Shift+R during the transition records the run and starts Floor 1 of a new seed with full HP",
+      "detail": "before: transition F2 seed QAQ0; after: playing F1 turn 0 seed MX9PCCJU hp 10/10; runs 0->1; 5 ms"
+    },
+    {
+      "pass": true,
+      "name": "QA-05: 1 s later the new run is unchanged (the old fade timer did not fire into it)",
+      "detail": "playing F1 turn 0 seed MX9PCCJU; log You enter the Flooded Cellars."
+    },
+    {
+      "pass": true,
+      "name": "melee on a warded Wisp: 0 dmg, no MP, 'WARDED!' (AC-11)",
+      "detail": "You enter the Flooded Cellars. | WARDED! A spell can break the Wisp's ward. | The Warded Wisp burns you for 2."
+    },
+    {
+      "pass": true,
+      "name": "the Wisp burns for 2",
+      "detail": "hp 10->8"
+    },
+    {
+      "pass": true,
+      "name": "Ember Bolt hits the Wisp for 4 and breaks the ward",
+      "detail": "You cast Ember Bolt. | The Warded Wisp's ward breaks. | You hit the Warded Wisp for 4. | The Warded Wisp burns you for 2."
+    },
+    {
+      "pass": true,
+      "name": "after the spell, melee works: the Wisp dies and the hit gives +2 MP",
+      "detail": "mp 3->5; You slay the Warded Wisp."
+    },
+    {
+      "pass": true,
+      "name": "Mana Leech hit: 1 dmg and -2 MP (6 +1 wait -2 = 5)",
+      "detail": "mp 5 hp 9"
+    },
+    {
+      "pass": true,
+      "name": "the drain never takes MP below 0 (0 +1 wait -2 -> 0)",
+      "detail": "mp 0"
+    },
+    {
+      "pass": true,
+      "name": "in its row within 6: the Sentry locks the lane and does not fire yet",
+      "detail": "A Gargoyle Sentry locks its lane."
+    },
+    {
+      "pass": true,
+      "name": "stepping out of the red lane dodges the stone bolt (D2)",
+      "detail": "hp 10->10"
+    },
+    {
+      "pass": true,
+      "name": "after its cooldown the Sentry locks again",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "staying in the locked lane: the bolt deals exactly 3 (30%)",
+      "detail": "hp 10->7"
+    },
+    {
+      "pass": true,
+      "name": "the Sentry never moved",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "Warhammer (2) vs the Sentry's armor 1: 1 dmg per hit, 2 after a seeded stun (stagger); the diagonal Sentry never fires",
+      "detail": "damage per hit 1,1,1,2; hp 10"
+    },
+    {
+      "pass": true,
+      "name": "staging: found a Floor 5 seed whose route to the arena passes no other enemy within 8 tiles",
+      "detail": "{\"seed\":\"QAW25\",\"gap\":10}"
+    },
+    {
+      "pass": true,
+      "name": "Floor 5 has one Heart Warden (14 HP) on the threshold of the Heartflame alcove (AC-12)",
+      "detail": "warden 38,5 altar 41,5"
+    },
+    {
+      "pass": true,
+      "name": "walked to 4 tiles in front of the Warden with real keys (god mode only for the walk)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "'>' off the altar logs 'No stairs here.' and spends no turn (used to clear the log)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "at distance 3 the Warden stays ready (no windup)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "at distance 2 the Warden winds up and marks the 3x3 around the knight (no damage yet)",
+      "detail": "The Heart Warden raises its fists."
+    },
+    {
+      "pass": true,
+      "name": "one action later: still no damage (mark shows 1)",
+      "detail": "hp 10"
+    },
+    {
+      "pass": true,
+      "name": "staying on the marked tiles: the slam lands 2 turns after the mark for exactly 4 (40%, R1)",
+      "detail": "hp 10->6"
+    },
+    {
+      "pass": true,
+      "name": "the action after the slam the Warden recovers ('armor opens')",
+      "detail": "The Heart Warden's armor opens as it recovers."
+    },
+    {
+      "pass": true,
+      "name": "a hit during RECOVER ignores the armor and staggers: 2 + 1 = 3 dmg (CRIT)",
+      "detail": "warden 14->11"
+    },
+    {
+      "pass": true,
+      "name": "adjacent and ready again: the Warden marks the knight",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "leaving the 3x3 within the 2 given actions: the slam misses (D2)",
+      "detail": "hp 6->6"
+    },
+    {
+      "pass": true,
+      "name": "Longsword (3) against the Warden's armor 2 outside RECOVER deals 1",
+      "detail": "11->10"
+    },
+    {
+      "pass": true,
+      "name": "after Rust is read in sight of it, the Warden has armor 0: rusted Longsword (2) deals 2 (design 8.1 niche)",
+      "detail": "10->8"
+    },
+    {
+      "pass": true,
+      "name": "back at 3 tiles in front of the threshold",
+      "detail": "35,5"
+    },
+    {
+      "pass": true,
+      "name": "Shadow Step from 3 tiles out lands on the first alcove tile (4 away, past the Warden)",
+      "detail": "39,5"
+    },
+    {
+      "pass": true,
+      "name": "two steps reach the altar before the slam lands; no damage taken (bypass, D2)",
+      "detail": "hp 6->6; You cast Shadow Step. | The Heart Warden raises its fists. | Enter to relight the Heartflame. | The Heart Warden slams the marked tiles."
+    },
+    {
+      "pass": true,
+      "name": "Enter on the altar relights the Heartflame: victory (AC-12)",
+      "detail": "screen=victory"
+    },
+    {
+      "pass": true,
+      "name": "the win is stored: wins 1, deepest 5, best turns, First Light and Shadow Pilgrim",
+      "detail": "{\"runs\":2,\"wins\":1,\"deepestFloor\":5,\"bestTurns\":71,\"totalKills\":0,\"bestScore\":1229,\"bestSeed\":\"QAW25\",\"achievements\":[\"First Light\",\"Shadow Pilgrim\"],\"muted\":false}"
+    },
+    {
+      "pass": true,
+      "name": "M on the victory screen toggles sound",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "R on the victory screen starts Floor 1 of a new seed with full HP",
+      "detail": "2 ms"
+    },
+    {
+      "pass": true,
+      "name": "two rat bites from 2 HP: the run ends (G2)",
+      "detail": "screen=dead"
+    },
+    {
+      "pass": true,
+      "name": "'?' opens help over the summary and any key closes it",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "R on the death screen starts Floor 1 of a new seed with full HP in under 1 s (AC-13, D3)",
+      "detail": "MX9PCG4L -> MX9PCGP7, 5 ms"
+    },
+    {
+      "pass": true,
+      "name": "M during play mutes and unmutes (logged, stored)",
+      "detail": "Sound muted. / Sound on."
+    },
+    {
+      "pass": true,
+      "name": "help in play: the key that closes it does not act",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "Shift+R (even while targeting) abandons the run, records it and starts a new seed",
+      "detail": "3 ms, runs 3->4"
+    },
+    {
+      "pass": true,
+      "name": "after a page reload the localStorage records are unchanged (AC-14)",
+      "detail": "{\"runs\":4,\"wins\":1,\"deepestFloor\":5,\"bestTurns\":71,\"totalKills\":0,\"bestScore\":1229,\"bestSeed\":\"QAW25\",\"achievements\":[\"First Light\",\"Shadow Pilgrim\"],\"muted\":false}"
+    },
+    {
+      "pass": true,
+      "name": "reload returns to the title screen (no run is saved, G2)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "?seed=abc123 shows ABC123 on the title (m1 note 1)",
+      "detail": "seed=ABC123"
+    },
+    {
+      "pass": true,
+      "name": "typed abc123 and ?seed=abc123 give the same seed and the same 5 floors (G5)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "a different seed gives a different Floor 1 (G1)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "never-seen tiles are black and remembered tiles are dimmed (AC-06)",
+      "detail": "30.1 / 11.5 / 0"
+    },
+    {
+      "pass": true,
+      "name": "remembered floor is clearly distinguishable from never-seen black (m1 note 3)",
+      "detail": "remembered 11.5 vs never-seen 0"
+    },
+    {
+      "pass": true,
+      "name": "QA-01: 200 Floor 5s: no Rune Trap on the 14 protected tiles (alcove, threshold, approach), read from the canvas",
+      "detail": "0 of 200 floors ; scans that saw all 3 traps: 200/200 "
+    },
+    {
+      "pass": true,
+      "name": "Rune Trap count per floor matches hazardTable (F3 2, F4 4, F5 3), read from the canvas after Clairvoyance",
+      "detail": "QAT0 F3: 2/2; QAT1 F3: 2/2; QAT2 F4: 4/4; QAT3 F4: 4/4; QAT4 F5: 3/3; QAT5 F5: 3/3; QAT6 F4: 4/4; QAT7 F3: 2/2; QAT8 F3: 2/2"
+    },
+    {
+      "pass": true,
+      "name": "staging: found a trap with no enemy within 9 tiles of the route to it",
+      "detail": "QAT8 F3 trap 42,22"
+    },
+    {
+      "pass": true,
+      "name": "walked next to a Rune Trap with real keys",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "the trap glows dormant -> charging -> active on a 3-turn cycle",
+      "detail": "active,dormant,charging"
+    },
+    {
+      "pass": true,
+      "name": "stepping on the trap: 2 dmg exactly when it showed red beforehand, 0 when purple or orange (honest telegraph, D2)",
+      "detail": "active:2 charging:0 dormant:0 active:2 charging:0 dormant:0"
+    },
+    {
+      "pass": true,
+      "name": "1000 floors: exit and every item reachable, no enemy within 6 (Manhattan, the gate's ruler) of the start (AC-04)",
+      "detail": "unreachable 0, near 0"
+    },
+    {
+      "pass": true,
+      "name": "QA-04: 1000 floors: every enemy starts at Chebyshev distance >= 6 from the knight (design 9.2 round 2)",
+      "detail": "under 6: 0, min Chebyshev 6 []"
+    },
+    {
+      "pass": true,
+      "name": "QA-04: 1000 floors: every reachable enemy is at least 6 moves (8-direction walk) from the start",
+      "detail": "under 6 moves: 0, min walk 6"
+    },
+    {
+      "pass": true,
+      "name": "same seed regenerates identical floors, enemies and items (200 floor pairs, G5)",
+      "detail": "mismatches 0"
+    },
+    {
+      "pass": true,
+      "name": "enemy points equal enemyBudget (4/6/9/12/14) and types come from each floor's enemyTable",
+      "detail": "budget 0, types 0"
+    },
+    {
+      "pass": true,
+      "name": "Oil Flasks = resourcePickups, unknown items within itemCount, tome + weapon on F2 and F3 only",
+      "detail": "oil 0, unknown 0, kit 0"
+    },
+    {
+      "pass": true,
+      "name": "every Gargoyle Sentry stands in a room (open 3x3), 8+ (Manhattan) from the start and the threshold",
+      "detail": "sentryBad 0 of 418"
+    },
+    {
+      "pass": true,
+      "name": "QA-03: every Floor 1 has a potion within 12 walking steps of the start, start room allowed (design 9.2, levels.md:47 round 2)",
+      "detail": "missing 0 of 200"
+    },
+    {
+      "pass": true,
+      "name": "F5: 3x3 alcove, Warden on the threshold 3 from the altar, 4-tile approach (200 floors)",
+      "detail": "bad 0"
+    },
+    {
+      "pass": true,
+      "name": "F5: no other enemy inside the alcove or on the 4 approach tiles (design 7.2 / levels.md core arena)",
+      "detail": "alcove 0/200 (landing tile blocked 0), approach 0/200"
+    },
+    {
+      "pass": true,
+      "name": "QA-01: 200 Floor 5s: no enemy (other than the Warden) and no item on the 14 protected tiles (9 alcove, threshold, 4 approach)",
+      "detail": "floors 200; enemies 0, items 0, threshold 0, landing blocked 0 []"
+    },
+    {
+      "pass": true,
+      "name": "2000 more seeds x 5 floors generate without an error (stricter spawn rule + reserved tiles)",
+      "detail": "floors 10000, errors 0 ; slowest floor 1 ms"
+    },
+    {
+      "pass": true,
+      "name": "the same 10000 floors: no enemy under Chebyshev 6 (QA-04), no enemy or item on the Floor 5 protected tiles (QA-01)",
+      "detail": "under 6: 0; protected-tile hits 0 of 2000 Floor 5s"
+    },
+    {
+      "pass": true,
+      "name": "QA-01: SW10O7 (failed in round 1): real-keys Shadow Step bypass lands in the empty alcove, walks 2 tiles with no damage and Enter wins (design 7.2, D2)",
+      "detail": "walk true; protected-tile enemies 0; HP 10 -> 10; MP 10 -> 6; victory"
+    },
+    {
+      "pass": true,
+      "name": "QA-01: SW1P43 (failed in round 1): real-keys Shadow Step bypass lands in the empty alcove, walks 2 tiles with no damage and Enter wins (design 7.2, D2)",
+      "detail": "walk true; protected-tile enemies 0; HP 10 -> 10; MP 10 -> 6; victory"
+    },
+    {
+      "pass": true,
+      "name": "QA-01: SW2VVW (failed in round 1): real-keys Shadow Step bypass lands in the empty alcove, walks 2 tiles with no damage and Enter wins (design 7.2, D2)",
+      "detail": "walk true; protected-tile enemies 0; HP 10 -> 10; MP 10 -> 6; victory"
+    },
+    {
+      "pass": true,
+      "name": "GAME_TEST.controls lists every key of the brief's controls table",
+      "detail": "72 entries"
+    },
+    {
+      "pass": true,
+      "name": "zero console errors during the session",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "zero page errors during the session",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "zero network requests during the session",
+      "detail": ""
+    }
+  ],
+  "info": [
+    {
+      "name": "first trusted key press latency (audio context start)",
+      "detail": "409 ms"
+    },
+    {
+      "name": "floor potion identified",
+      "detail": "Verdant Potion is Mend Wounds - IDENTIFIED!"
+    },
+    {
+      "name": "floor scroll identified",
+      "detail": "Scroll 'VOTHTIR VOTHDRA' is Clairvoyance - IDENTIFIED!"
+    },
+    {
+      "name": "full-pack test",
+      "detail": "no unknown item left on Floor 1; using Floor 2"
+    },
+    {
+      "name": "torch 0 luminance",
+      "detail": "tile 1 away 26.8 -> 26.8; tile 4 away 26.8 -> 10.4"
+    },
+    {
+      "name": "other enemies within 7 at the arena",
+      "detail": "none"
+    },
+    {
+      "name": "R restart time from victory",
+      "detail": "2 ms"
+    },
+    {
+      "name": "R restart time from death",
+      "detail": "5 ms (design target < 100 ms)"
+    },
+    {
+      "name": "fog luminance",
+      "detail": "visible floor 30.1, remembered floor 11.5, never-seen floor 0 (M1: 30.1 / 11.5 / 9.8)"
+    },
+    {
+      "name": "generation sweep counters",
+      "detail": "{\"floors\":1000,\"unreachable\":0,\"near6\":0,\"budget\":0,\"types\":0,\"kit\":0,\"oil\":0,\"unknown\":0,\"startRoomEnemy\":0,\"startRoomItem\":642,\"f1HealFar\":139,\"sentryBad\":0,\"sentries\":418,\"alcoveBad\":0,\"alcoveEnemy\":0,\"alcoveItem\":0,\"approachEnemy\":0,\"approachItem\":0,\"landingBlocked\":0,\"nondet\":0,\"minCheb\":6,\"minWalk\":6,\"walkUnder6\":0,\"cheb6\":0,\"f1Heal12\":0,\"thresholdOther\":0,\"reservedEnemy\":0,\"reservedItem\":0,\"f5\":200}"
+    },
+    {
+      "name": "generation sweep examples",
+      "detail": "{\"alcoveEnemy\":[],\"startRoomItem\":[\"SWD F1\",\"SWD F2\",\"SWD F4\"],\"startRoomEnemy\":[],\"sentryBad\":[],\"walkUnder6\":[],\"cheb6\":[],\"reserved\":[]}"
+    },
+    {
+      "name": "enemies inside the start-room rectangle (approximate: the rectangle can swallow a corridor that runs along a room edge)",
+      "detail": "0 of 1000 floors"
+    },
+    {
+      "name": "round-1 rule (now withdrawn by levels.md:47): Floor 1 floors with no potion outside the start room within 12 steps",
+      "detail": "139 of 200"
+    },
+    {
+      "name": "start-room pickups (allowed since levels.md:47 round 2)",
+      "detail": "642/1000 floors"
+    },
+    {
+      "name": "closest enemy at floor start",
+      "detail": "min Chebyshev 6, min 8-dir walk 6, enemies under 6 walking steps: 0"
+    },
+    {
+      "name": "SW10O7 F5 at spawn",
+      "detail": "Warden 4,11; altar 4,14; enemies on protected tiles: []"
+    },
+    {
+      "name": "SW10O7 bypass",
+      "detail": "HP 10 -> 10 (landing) -> 10 (on the altar); MP 10 -> 6; on altar true; after Enter victory; log: You cast Shadow Step. | The Heart Warden raises its fists. | Enter to relight the Heartflame. | The Heart Warden slams the marked tiles."
+    },
+    {
+      "name": "SW1P43 F5 at spawn",
+      "detail": "Warden 42,10; altar 42,7; enemies on protected tiles: []"
+    },
+    {
+      "name": "SW1P43 bypass",
+      "detail": "HP 10 -> 10 (landing) -> 10 (on the altar); MP 10 -> 6; on altar true; after Enter victory; log: You cast Shadow Step. | The Heart Warden raises its fists. | Enter to relight the Heartflame. | The Heart Warden slams the marked tiles."
+    },
+    {
+      "name": "SW2VVW F5 at spawn",
+      "detail": "Warden 39,18; altar 42,18; enemies on protected tiles: []"
+    },
+    {
+      "name": "SW2VVW bypass",
+      "detail": "HP 10 -> 10 (landing) -> 10 (on the altar); MP 10 -> 6; on altar true; after Enter victory; log: You cast Shadow Step. | The Heart Warden raises its fists. | Enter to relight the Heartflame. | The Heart Warden slams the marked tiles."
+    },
+    {
+      "name": "SWD Floor 1 start",
+      "detail": "player 3,15; items within 3 tiles: [{\"x\":1,\"y\":13,\"category\":\"potion\",\"known\":false},{\"x\":2,\"y\":13,\"category\":\"scroll\",\"known\":false}]"
+    }
+  ],
+  "screenshots": [
+    "r01-title.png",
+    "r02-help-on-title.png",
+    "r03-title-typed-seed.png",
+    "r04-floor1-start-hud.png",
+    "r05-hit.png",
+    "r06-hit-plus-1s.png",
+    "r07-preview-ember-bolt.png",
+    "r07-preview-shadow-step.png",
+    "r08-shadow-step-cursor.png",
+    "r07-preview-frost-ward.png",
+    "r07-preview-mending-light.png",
+    "r09-pack-open.png",
+    "r10-after-use-identified.png",
+    "r10b-pack-closed-after-use.png",
+    "r11-throw-aim.png",
+    "r12-clairvoyance.png",
+    "r13-torch-zero.png",
+    "r14-transition.png",
+    "r15-floor2.png",
+    "r15b-longsword-equipped.png",
+    "r15c-shift-r-in-transition.png",
+    "r16-wisp-warded.png",
+    "r17-wisp-unwarded.png",
+    "r18-leech.png",
+    "r19-sentry-lane.png",
+    "r20-floor5-warden.png",
+    "r21-warden-mark-2.png",
+    "r22-warden-mark-1.png",
+    "r23-warden-recover.png",
+    "r24-shadow-step-into-alcove.png",
+    "r25-victory.png",
+    "r26-death-summary.png",
+    "r27-help-on-death.png",
+    "r28-after-r.png",
+    "r29-help-in-play.png",
+    "r30-title-records-after-reload.png",
+    "r31-url-seed-hud.png",
+    "r32-fog.png",
+    "r33-rune-trap.png",
+    "r34-sw10o7-aim.png",
+    "r34b-sw10o7-landing.png",
+    "r34c-sw10o7-on-altar.png",
+    "r34d-sw10o7-victory.png"
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "network": []
+}

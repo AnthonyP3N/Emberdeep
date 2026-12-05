@@ -1,0 +1,2311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberdeep</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 16px;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(ellipse at 50% 20%, #292023, #0d0c10 70%);
+    color: #e4d8ca;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    max-width: 960px;
+    height: auto;
+    outline: 1px solid #514044;
+    box-shadow: 0 18px 80px #060508;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Emberdeep, a keyboard-controlled dungeon crawl">
+  Emberdeep requires a browser with HTML canvas support.
+</canvas>
+<script src="levels.js"></script>
+<script>
+"use strict";
+
+/*
+ * RNG and mapgen build independent seeded floors, then place entities.
+ * Turns/AI resolve player and enemy actions; FOV updates explored tiles.
+ * Items use a seeded disguise table; turns resolve mana, Torch and statuses.
+ * Render/UI draw the canvas and translate keys; the test hook shares actions.
+ * Meta records persist only completed runs and player settings.
+ */
+(() => {
+  const { grid, floors, fairness, enemyCosts } = window.LEVELS;
+  const { cols, rows, tileSize } = grid;
+  const width = cols * tileSize;
+  const height = rows * tileSize + 156;
+  const layout = {
+    canvas: { x: 0, y: 0, w: width, h: height },
+    hud: { x: 0, y: 0, w: width, h: 66 },
+    map: { x: 0, y: 68, w: width, h: rows * tileSize },
+    log: { x: 0, y: height - 84, w: width, h: 84 }
+  };
+  const stateScreens = {
+    TITLE: "title",
+    PLAYER_INPUT: "playing",
+    TARGETING: "targeting",
+    ANIMATING: "playing",
+    ENEMY_TURN: "playing",
+    TRANSITION: "transition",
+    GAME_OVER: "dead",
+    VICTORY: "victory"
+  };
+  const cardinal = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  const directions = [...cardinal, [-1, -1], [1, -1], [-1, 1], [1, 1]];
+  const wardenType = "Heart Warden";
+  const sentryType = "Gargoyle Sentry";
+  const enemyKinds = new Map([
+    ["Grave Rat", { hp: 2, armor: 0, damage: 1 }],
+    ["Warded Wisp", { hp: 5, armor: 0, damage: 2 }],
+    ["Mana Leech", { hp: 4, armor: 0, damage: 1 }],
+    [sentryType, { hp: 5, armor: 1, damage: 3 }],
+    [wardenType, { hp: 14, armor: 2, damage: 4 }]
+  ]);
+  const sword = { name: "Chipped Sword", damage: 2 };
+  const weapons = new Map([
+    ["Longsword", { name: "Longsword", damage: 3 }],
+    ["Warhammer", { name: "Warhammer", damage: 2 }]
+  ]);
+  const spellBook = [
+    { slot: 0, name: "Ember Bolt", cost: 3, range: 6 },
+    { slot: 1, name: "Shadow Step", cost: 4, range: 4 },
+    { slot: 2, name: "Frost Ward", cost: 5 },
+    { slot: 3, name: "Mending Light", cost: 4 }
+  ];
+  const torchMax = 300;
+  const startingMeters = { hp: 10, maxHp: 10, mp: 6, maxMp: 10, resource: torchMax };
+  const packSize = 6;
+  const potions = ["Mend Wounds", "Mana Surge", "Haste", "Confusion"];
+  const scrolls = ["Clairvoyance", "Stoneskin", "Thunderclap", "Rust"];
+  const itemCategories = new Map([
+    ...potions.map(type => [type, "potion"]),
+    ...scrolls.map(type => [type, "scroll"]),
+    ["Oil Flask", "oil"],
+    ...spellBook.slice(2).map(spell => [spell.name, "tome"]),
+    ...Array.from(weapons.keys(), type => [type, "weapon"])
+  ]);
+  const potionColors = [
+    ["Amber", "#e0a030"], ["Crimson", "#d03040"], ["Azure", "#3080e0"],
+    ["Verdant", "#40b060"], ["Violet", "#9050d0"], ["Ashen", "#a0a0a0"]
+  ];
+  const syllables = "KEL VOTH ZUN ARA MOR ITH SEP ULK DRA NEM OSH TIR".split(" ");
+  const torchWarnings = {
+    100: "Your torch gutters.",
+    50: "The flame is failing!",
+    0: "Darkness swallows you."
+  };
+  const throwRules = { hasThrow: true, throwIdentifies: false, throwRange: 6 };
+  const potionSplashes = {
+    "Mend Wounds": "glows warmly",
+    "Mana Surge": "crackles with mana",
+    Haste: "shudders",
+    Confusion: "reels drunkenly"
+  };
+  let fsm = "TITLE";
+  let run = null;
+  let seedCounter = 0;
+  let transitionTimer = null;
+  let transitionImage = null;
+  let animationTimer = null;
+  let animation = null;
+  let effects = [];
+  let targeting = null;
+  let packOpen = false;
+  let choosingPotion = false;
+  let helpOpen = false;
+  const metaKey = "emberdeep.meta.v1";
+  const meta = readMeta();
+  let audioContext, masterGain, swordNoise;
+  const sounds = {
+    sword: [["square", 440, 220, 0, .09, .13]],
+    spell: [["sine", 300, 900, 0, .2, .22]],
+    pickup: [["triangle", 660, 660, 0, .05, .21], ["triangle", 880, 880, .05, .05, .19]],
+    identify: [["sine", 523, 523, 0, .08, .21], ["sine", 659, 659, .08, .08, .21], ["sine", 784, 784, .16, .08, .21]],
+    heartbeat: [["sine", 60, 60, 0, .08, .42], ["sine", 60, 60, .10, .08, .34]]
+  };
+
+  // RNG and floor generation
+  function seededRandom(label) {
+    let hash = 2166136261;
+    for (let i = 0; i < label.length; i++) {
+      hash = Math.imul(hash ^ label.charCodeAt(i), 16777619);
+    }
+    return () => {
+      let value = hash = (hash + 0x6d2b79f5) | 0;
+      value = Math.imul(value ^ (value >>> 15), value | 1);
+      value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function integer(random, min, max) {
+    return min + Math.floor(random() * (max - min + 1));
+  }
+
+  function autoSeed(previous) {
+    let seed;
+    do {
+      seed = (Date.now() + seedCounter++).toString(36).slice(-8).toUpperCase();
+    } while (seed === previous);
+    return seed;
+  }
+
+  function alphanumeric(value) {
+    return String(value ?? "").replace(/[^a-z0-9]/gi, "").toUpperCase();
+  }
+
+  const titleSeed = autoSeed();
+  let seedDraft = alphanumeric(new URLSearchParams(location.search).get("seed")).slice(0, 12) || titleSeed;
+  let replaceSeedDraft = true;
+
+  function open(tiles, x, y) {
+    return y >= 0 && y < rows && x >= 0 && x < cols && tiles[y][x] !== "#";
+  }
+
+  function canStep(tiles, x, y, dx, dy) {
+    return open(tiles, x + dx, y + dy) &&
+      (!dx || !dy || (open(tiles, x + dx, y) && open(tiles, x, y + dy)));
+  }
+
+  function distanceMap(tiles, origin, steps) {
+    const distances = new Int16Array(cols * rows).fill(-1);
+    const queue = [origin.y * cols + origin.x];
+    distances[queue[0]] = 0;
+    for (let i = 0; i < queue.length; i++) {
+      const index = queue[i];
+      const x = index % cols;
+      const y = Math.floor(index / cols);
+      for (const [dx, dy] of steps) {
+        const next = (y + dy) * cols + x + dx;
+        if (canStep(tiles, x, y, dx, dy) && distances[next] === -1) {
+          distances[next] = distances[index] + 1;
+          queue.push(next);
+        }
+      }
+    }
+    return distances;
+  }
+
+  function insideRoom(room, x, y) {
+    return x >= room.x && x < room.x + room.w && y >= room.y && y < room.y + room.h;
+  }
+
+  function roomCenter(room) {
+    return { x: room.x + Math.floor(room.w / 2), y: room.y + Math.floor(room.h / 2) };
+  }
+
+  function makeRooms(settings, random, tiles) {
+    const rooms = [];
+    const count = integer(random, settings.min, settings.max);
+    for (let trial = 0; trial < 500 && rooms.length < count; trial++) {
+      const w = integer(random, settings.minSize, settings.maxSize);
+      const h = integer(random, settings.minSize, settings.maxSize);
+      const x = integer(random, 1, cols - w - 1);
+      const y = integer(random, 1, rows - h - 1);
+      const overlaps = rooms.some(room =>
+        x <= room.x + room.w && x + w >= room.x &&
+        y <= room.y + room.h && y + h >= room.y
+      );
+      if (overlaps) continue;
+      rooms.push({ x, y, w, h });
+      for (let ty = y; ty < y + h; ty++) {
+        for (let tx = x; tx < x + w; tx++) tiles[ty][tx] = ".";
+      }
+    }
+    return rooms.length === count ? rooms : null;
+  }
+
+  function corridor(tiles, from, to, horizontalFirst) {
+    const path = [];
+    const position = { ...from };
+    const axes = horizontalFirst ? ["x", "y"] : ["y", "x"];
+    for (const axis of axes) {
+      while (position[axis] !== to[axis]) {
+        position[axis] += Math.sign(to[axis] - position[axis]);
+        if (!open(tiles, position.x, position.y)) path.push({ ...position });
+      }
+    }
+    return path;
+  }
+
+  function connectRooms(tiles, centers, random) {
+    for (let i = 1; i < centers.length; i++) {
+      for (const tile of corridor(tiles, centers[i - 1], centers[i], random() < 0.5)) {
+        tiles[tile.y][tile.x] = ".";
+      }
+    }
+    const pairs = [];
+    for (let i = 0; i < centers.length - 2; i++) {
+      for (let j = i + 2; j < centers.length; j++) pairs.push([centers[i], centers[j]]);
+    }
+    let loops = integer(random, 1, 2);
+    while (loops > 0 && pairs.length) {
+      const [[from, to]] = pairs.splice(integer(random, 0, pairs.length - 1), 1);
+      const horizontalFirst = random() < 0.5;
+      const firstPath = corridor(tiles, from, to, horizontalFirst);
+      const path = firstPath.length ? firstPath : corridor(tiles, from, to, !horizontalFirst);
+      if (!path.length) continue;
+      for (const tile of path) tiles[tile.y][tile.x] = ".";
+      loops--;
+    }
+    return loops === 0;
+  }
+
+  function coreAlcove(tiles, room, random) {
+    const sites = [];
+    for (const [dx, dy] of cardinal) {
+      const span = dx ? room.h : room.w;
+      const edgeX = room.x + (dx > 0 ? room.w - 1 : 0);
+      const edgeY = room.y + (dy > 0 ? room.h - 1 : 0);
+      for (let offset = 1; offset < span - 1; offset++) {
+        const x = edgeX + (dy ? offset : 0);
+        const y = edgeY + (dx ? offset : 0);
+        const tileAt = (depth, side) => ({ x: x + depth * dx - side * dy, y: y + depth * dy + side * dx });
+        // Leave a continuous wall around the alcove and around its sole threshold.
+        let clear = true;
+        for (let depth = 1; depth <= 5; depth++) {
+          for (let side = -2; side <= 2; side++) {
+            const tile = tileAt(depth, side);
+            if (tiles[tile.y]?.[tile.x] !== "#") clear = false;
+          }
+        }
+        if (clear) sites.push(tileAt);
+      }
+    }
+    if (!sites.length) return null;
+    const tileAt = sites[integer(random, 0, sites.length - 1)];
+    const threshold = tileAt(1, 0);
+    tiles[threshold.y][threshold.x] = ".";
+    const reserved = new Set();
+    // Depths -3 through 0 are the four approach tiles. Depth 1 is the threshold.
+    for (let depth = -3; depth <= 1; depth++) {
+      const { x, y } = tileAt(depth, 0);
+      reserved.add(y * cols + x);
+    }
+    for (let depth = 2; depth <= 4; depth++) {
+      for (let side = -1; side <= 1; side++) {
+        const tile = tileAt(depth, side);
+        tiles[tile.y][tile.x] = ".";
+        reserved.add(tile.y * cols + tile.x);
+      }
+    }
+    return { altar: tileAt(4, 0), threshold, reserved };
+  }
+
+  function weightedType(table, random) {
+    let roll = random() * table.reduce((sum, entry) => sum + entry.weight, 0);
+    for (const entry of table) {
+      roll -= entry.weight;
+      if (roll < 0) return entry.type;
+    }
+    return table[table.length - 1].type;
+  }
+
+  function makeEnemy(type, x, y, awake = false) {
+    const { hp, armor } = enemyKinds.get(type);
+    return {
+      type, x, y, hp, armor, awake, warded: type === "Warded Wisp",
+      confused: 0, stunned: 0, hammerStagger: false, lane: null, cooldown: false, mark: null, phase: "ready"
+    };
+  }
+
+  function manhattan(a, b) {
+    return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  }
+
+  function placeEnemies(tiles, settings, rooms, start, exit, threshold, reserved, random) {
+    let budget = settings.enemyBudget - (threshold ? enemyCosts[wardenType] : 0);
+    const table = settings.enemyTable.filter(entry => entry.weight > 0);
+    const payable = [true];
+    for (let cost = 1; cost <= budget; cost++) {
+      payable[cost] = table.some(entry => payable[cost - enemyCosts[entry.type]]);
+    }
+    const candidates = [];
+    let inStartRoom = 0;
+    for (let y = 1; y < rows - 1; y++) {
+      for (let x = 1; x < cols - 1; x++) {
+        const tile = { x, y };
+        if (!open(tiles, x, y) || reserved.has(y * cols + x) || (x === exit.x && y === exit.y)) continue;
+        if (tileDistance(tile, start) < fairness.minSpawnDistanceFromPlayer) continue;
+        const sentry = manhattan(tile, start) >= 8 && (!threshold || manhattan(tile, threshold) >= 8) &&
+          rooms.some(room => insideRoom(room, x, y));
+        candidates.push({ x, y, sentry, startRoom: insideRoom(rooms[0], x, y) });
+      }
+    }
+    const enemies = [];
+    while (candidates.length) {
+      const affordable = table.filter(entry => payable[budget - enemyCosts[entry.type]] &&
+        (entry.type !== sentryType || candidates.some(tile => tile.sentry)));
+      if (!affordable.length) break;
+      const tileRoll = random();
+      const type = weightedType(affordable, random);
+      const eligible = type === sentryType ? candidates.filter(tile => tile.sentry) : candidates;
+      const tile = eligible[Math.floor(tileRoll * eligible.length)];
+      candidates.splice(candidates.indexOf(tile), 1);
+      if (tile.startRoom && inStartRoom >= fairness.maxEnemiesInStartRoom) continue;
+      enemies.push(makeEnemy(type, tile.x, tile.y));
+      if (tile.startRoom) inStartRoom++;
+      budget -= enemyCosts[type];
+    }
+    if (threshold) enemies.push(makeEnemy(wardenType, threshold.x, threshold.y));
+    return enemies;
+  }
+
+  function placeItems(settings, rooms, player, exit, enemies, distances, reserved, random) {
+    const occupied = new Set([player, exit, ...enemies].map(({ x, y }) => y * cols + x));
+    const candidates = [];
+    for (const room of rooms) {
+      for (let y = room.y; y < room.y + room.h; y++) {
+        for (let x = room.x; x < room.x + room.w; x++) {
+          const index = y * cols + x;
+          if (!occupied.has(index) && !reserved.has(index)) candidates.push({ x, y, distance: distances[index] });
+        }
+      }
+    }
+    const items = [];
+    function place(type, limit = Infinity) {
+      const eligible = candidates.filter(tile => tile.distance <= limit);
+      if (!eligible.length) return false;
+      const tile = eligible[integer(random, 0, eligible.length - 1)];
+      candidates.splice(candidates.indexOf(tile), 1);
+      items.push({ type, x: tile.x, y: tile.y });
+      return true;
+    }
+    for (const guarantee of fairness.guaranteedPerFloor) {
+      if (guarantee.floor !== settings.depth || !itemCategories.has(guarantee.item)) continue;
+      for (let i = 0; i < guarantee.count; i++) {
+        const limit = settings.depth === 1 && guarantee.item === "Mend Wounds" ? 12 : Infinity;
+        if (!place(guarantee.item, limit)) return null;
+      }
+    }
+    for (const { type, count = 1 } of settings.lootTable) {
+      if (!["tome", "weapon"].includes(itemCategories.get(type))) continue;
+      const placed = items.filter(item => item.type === type).length;
+      for (let i = placed; i < count; i++) if (!place(type)) return null;
+    }
+    const table = settings.itemTable.filter(entry => itemCategories.has(entry.type) && entry.weight > 0);
+    const count = integer(random, settings.itemCount.min, settings.itemCount.max);
+    for (let i = 0; i < count; i++) {
+      if (!place(weightedType(table, random))) return null;
+    }
+    for (let i = 0; i < settings.resourcePickups; i++) {
+      if (!place("Oil Flask")) return null;
+    }
+    return items;
+  }
+
+  function placeTraps(settings, rooms, exit, threshold, items, enemies, reserved, random) {
+    const count = settings.hazardTable.find(entry => entry.type === "Rune Trap")?.count || 0;
+    if (!count) return [];
+    const occupied = new Set([exit, threshold, ...items, ...enemies].filter(Boolean).map(({ x, y }) => y * cols + x));
+    const candidates = [];
+    for (const room of rooms.slice(1)) {
+      for (let y = room.y; y < room.y + room.h; y++) {
+        for (let x = room.x; x < room.x + room.w; x++) {
+          const index = y * cols + x;
+          if (!occupied.has(index) && !reserved.has(index)) candidates.push({ x, y });
+        }
+      }
+    }
+    const traps = [];
+    while (traps.length < count && candidates.length) {
+      const [tile] = candidates.splice(integer(random, 0, candidates.length - 1), 1);
+      if (traps.every(other => tileDistance(tile, other) > 1)) {
+        traps.push({ ...tile, offset: integer(random, 0, 2) });
+      }
+    }
+    return traps.length === count ? traps : null;
+  }
+
+  function generateFloor(seed, depth) {
+    const settings = floors[depth - 1];
+    for (let attempt = 0; attempt < 128; attempt++) {
+      const random = seededRandom(seed + ":F" + depth + ":" + attempt);
+      const tiles = Array.from({ length: rows }, () => Array(cols).fill("#"));
+      const rooms = makeRooms(settings.rooms, random, tiles);
+      if (!rooms) continue;
+      const centers = rooms.map(roomCenter);
+      if (!connectRooms(tiles, centers, random)) continue;
+      const player = centers[0];
+      const distances = distanceMap(tiles, player, cardinal);
+      const distanceTo = point => distances[point.y * cols + point.x];
+      if (centers.some(center => distanceTo(center) < 0)) continue;
+      let farthest = 1;
+      for (let i = 2; i < centers.length; i++) {
+        if (distanceTo(centers[i]) > distanceTo(centers[farthest])) farthest = i;
+      }
+      const core = settings.exit === "core";
+      const arena = core ? coreAlcove(tiles, rooms[farthest], random) : null;
+      if (core && !arena) continue;
+      const reserved = arena?.reserved ?? new Set();
+      const exitTile = arena ? arena.altar : centers[farthest];
+      const threshold = arena && settings.special.startsWith("core room with boss") ? arena.threshold : null;
+      if (threshold && (tileDistance(player, threshold) < fairness.minSpawnDistanceFromPlayer ||
+          insideRoom(rooms[0], threshold.x, threshold.y))) continue;
+      const exit = { ...exitTile, kind: settings.exit };
+      const reachable = core ? distanceMap(tiles, player, cardinal) : distances;
+      if (reachable[exit.y * cols + exit.x] < 0) continue;
+      const enemies = placeEnemies(tiles, settings, rooms, player, exit, threshold, reserved, random);
+      const items = placeItems(settings, rooms, player, exit, enemies, reachable, reserved, random);
+      if (!items || items.some(item => reachable[item.y * cols + item.x] < 0)) continue;
+      const traps = placeTraps(settings, rooms, exit, threshold, items, enemies, reserved, random);
+      if (!traps) continue;
+      if (arena) {
+        const onRoute = ({ x, y }) => reserved.has(y * cols + x);
+        const misplaced = enemy => onRoute(enemy) &&
+          !(enemy.type === wardenType && threshold && tileDistance(enemy, threshold) === 0);
+        if (enemies.some(misplaced) || traps.some(onRoute) || items.some(onRoute)) continue;
+      }
+      return {
+        depth, tiles, player, exit, threshold, enemies, items, traps,
+        visible: new Uint8Array(cols * rows),
+        remembered: new Uint8Array(cols * rows)
+      };
+    }
+    throw new Error("Could not generate Floor " + depth + " for seed " + seed);
+  }
+
+  // Field of view and enemy sight
+  function lineOfSight(tiles, from, to) {
+    let { x, y } = from;
+    const dx = Math.abs(to.x - x);
+    const dy = Math.abs(to.y - y);
+    const sx = Math.sign(to.x - x);
+    const sy = Math.sign(to.y - y);
+    let error = dx - dy;
+    while (x !== to.x || y !== to.y) {
+      const twiceError = 2 * error;
+      const previousX = x;
+      const previousY = y;
+      if (twiceError > -dy) { error -= dy; x += sx; }
+      if (twiceError < dx) { error += dx; y += sy; }
+      if (x !== previousX && y !== previousY &&
+          !open(tiles, x, previousY) && !open(tiles, previousX, y)) return false;
+      if ((x !== to.x || y !== to.y) && !open(tiles, x, y)) return false;
+    }
+    return true;
+  }
+
+  function updateVisibility(floor, resource) {
+    const { tiles, player, visible, remembered } = floor;
+    const radius = resource ? 7 : 2;
+    visible.fill(0);
+    for (let y = Math.max(0, player.y - radius); y <= Math.min(rows - 1, player.y + radius); y++) {
+      for (let x = Math.max(0, player.x - radius); x <= Math.min(cols - 1, player.x + radius); x++) {
+        if ((x - player.x) ** 2 + (y - player.y) ** 2 > radius ** 2) continue;
+        if (!lineOfSight(tiles, player, { x, y })) continue;
+        visible[y * cols + x] = remembered[y * cols + x] = 1;
+      }
+    }
+  }
+
+  // Pack, consumables and the run's identification table
+  function itemDisguises(seed) {
+    const random = seededRandom(seed + ":names");
+    const colors = [...potionColors];
+    for (let i = colors.length - 1; i > 0; i--) {
+      const j = integer(random, 0, i);
+      [colors[i], colors[j]] = [colors[j], colors[i]];
+    }
+    const disguises = new Map();
+    potions.forEach((type, i) => {
+      const [shade, color] = colors[i];
+      disguises.set(type, { label: shade + " Potion", color });
+    });
+    const titles = new Set();
+    const word = () => syllables[integer(random, 0, syllables.length - 1)] +
+      syllables[integer(random, 0, syllables.length - 1)];
+    for (const type of scrolls) {
+      let title;
+      do { title = word() + " " + word(); } while (titles.has(title));
+      titles.add(title);
+      disguises.set(type, { label: "Scroll '" + title + "'" });
+    }
+    return disguises;
+  }
+
+  function isKnown(current, type) {
+    return !current.disguises.has(type) || current.identified.has(type);
+  }
+
+  function itemName(current, type) {
+    if (!current.disguises.has(type)) return type;
+    if (!isKnown(current, type)) return current.disguises.get(type).label;
+    return (itemCategories.get(type) === "potion" ? "Potion" : "Scroll") + " of " + type;
+  }
+
+  function identify(type) {
+    if (isKnown(run, type)) return;
+    const label = itemName(run, type);
+    run.identified.add(type);
+    log(label + " is " + type + " - IDENTIFIED!");
+    floatText(run.floor.player, "IDENTIFIED!", "#ffce72", 12);
+    sound("identify");
+    const group = itemCategories.get(type) === "potion" ? potions : scrolls;
+    const unknown = group.filter(member => !isKnown(run, member));
+    if (unknown.length === 1) {
+      const last = unknown[0];
+      const lastLabel = itemName(run, last);
+      run.identified.add(last);
+      log(lastLabel + " is " + last + " by elimination - IDENTIFIED!");
+    }
+  }
+
+  function addToPack(type) {
+    const slot = run.pack.indexOf(null);
+    if (slot < 0 || !itemCategories.has(type)) return -1;
+    run.pack[slot] = type;
+    return slot;
+  }
+
+  function claimLoot(type) {
+    if (weapons.has(type)) {
+      const old = run.weapon.name;
+      run.weapon = weapons.get(type);
+      log("You equip the " + type + ". The " + old + " crumbles.");
+    } else {
+      const spell = spellBook.find(spell => spell.name === type);
+      run.learned[spell.slot] = true;
+      log("You learn " + type + " (key " + (spell.slot + 1) + ").");
+    }
+    sound("pickup");
+  }
+
+  function pickUp(automatic) {
+    const { player, items } = run.floor;
+    const index = items.findIndex(item => item.x === player.x && item.y === player.y);
+    if (index < 0) {
+      if (!automatic) log("Nothing here.");
+      return false;
+    }
+    const { type } = items[index];
+    const category = itemCategories.get(type);
+    if (category === "weapon" && automatic) {
+      log(type + " (" + weapons.get(type).damage + " dmg) here - press G to equip.");
+      return false;
+    }
+    if (category === "tome" || category === "weapon") {
+      items.splice(index, 1);
+      claimLoot(type);
+      return true;
+    }
+    const slot = addToPack(type);
+    if (slot < 0 && automatic) {
+      log("Pack full. G uses it here.");
+      return false;
+    }
+    items.splice(index, 1);
+    if (slot < 0) consume(type);
+    else {
+      const name = itemName(run, type);
+      const article = /^[aeiou]/i.test(name) ? "an" : "a";
+      log("You pick up " + article + " " + name + ".");
+      sound("pickup");
+    }
+    return true;
+  }
+
+  function useItem(slot) {
+    const type = Number.isInteger(slot) && run.pack[slot];
+    if (!type) return false;
+    run.pack[slot] = null;
+    consume(type);
+    return true;
+  }
+
+  function addMana(amount) {
+    const before = run.mp;
+    run.mp = Math.min(run.maxMp, run.mp + amount);
+    if (run.mp > before) floatText(run.floor.player, "+" + (run.mp - before) + " MP", "#a2d8ff");
+  }
+
+  function healPlayer(amount) {
+    const before = run.hp;
+    run.hp = Math.min(run.maxHp, run.hp + amount);
+    if (run.hp > before) floatText(run.floor.player, "+" + (run.hp - before), "#80e3a2");
+  }
+
+  function consume(type) {
+    const { player, enemies, visible, remembered } = run.floor;
+    const { statuses } = run;
+    const verb = itemCategories.get(type) === "scroll" ? "read" : "drink";
+    if (type !== "Oil Flask") log("You " + verb + " " + itemName(run, type) + ".");
+    switch (type) {
+      case "Mend Wounds":
+        if (run.hp === run.maxHp) run.maxHp = Math.min(12, run.maxHp + 1);
+        healPlayer(4);
+        break;
+      case "Mana Surge":
+        addMana(5);
+        break;
+      case "Haste":
+        statuses.haste = 6;
+        break;
+      // These effects start affecting player actions after the use action.
+      case "Confusion":
+        statuses.confused = 5;
+        break;
+      case "Rust":
+        statuses.rust = 16;
+        for (const enemy of enemies) {
+          if (visible[enemy.y * cols + enemy.x]) enemy.armor = 0;
+        }
+        break;
+      case "Clairvoyance":
+        remembered.fill(1);
+        break;
+      case "Stoneskin":
+        statuses.stoneskin = 8;
+        break;
+      case "Thunderclap":
+        hurtPlayer(run.statuses.stoneskin ? 0 : 2, type, 1);
+        for (const enemy of [...enemies]) {
+          if (tileDistance(player, enemy) === 1) damageEnemy(enemy, 3, true);
+        }
+        break;
+      case "Oil Flask":
+        run.resource = Math.min(torchMax, run.resource + 80);
+        log("You refill the torch with an Oil Flask.");
+        break;
+    }
+    identify(type);
+  }
+
+  // Run state, turns and AI
+  function makeRun(seed) {
+    const floor = generateFloor(seed, 1);
+    updateVisibility(floor, torchMax);
+    return {
+      seed, ...startingMeters, floor,
+      turn: 0, kills: 0, deepest: 1, cause: "", won: false, godMode: false,
+      wardenDefeated: false, recorded: false, records: [], earned: [],
+      weapon: sword, learned: [true, true, false, false], combatRandom: seededRandom(seed + ":combat"),
+      darkTurns: 0, statuses: { haste: 0, confused: 0, stoneskin: 0, rust: 0 },
+      lastMove: { dx: 1, dy: 0 },
+      pack: Array(packSize).fill(null), identified: new Set(), disguises: itemDisguises(seed),
+      log: ["You enter the " + floors[0].name + "."]
+    };
+  }
+
+  function clearTransition() {
+    clearTimeout(transitionTimer);
+    transitionTimer = null;
+    transitionImage = null;
+    effects = effects.filter(effect => effect.kind !== "transition");
+  }
+
+  function startRun(seed) {
+    clearTransition();
+    clearAnimation();
+    effects = [];
+    resetInput();
+    run = makeRun(alphanumeric(seed) || autoSeed(run?.seed));
+    fsm = "PLAYER_INPUT";
+    invalidate();
+  }
+
+  function enterFloor(depth) {
+    clearAnimation();
+    effects = [];
+    resetInput();
+    run.floor = generateFloor(run.seed, depth);
+    run.deepest = Math.max(run.deepest, depth);
+    updateVisibility(run.floor, run.resource);
+    log("You enter the " + floors[depth - 1].name + ".");
+  }
+
+  function finishTransition() {
+    if (fsm !== "TRANSITION") return;
+    clearTransition();
+    fsm = "PLAYER_INPUT";
+    invalidate();
+  }
+
+  function log(message) {
+    if (run.log.length === 4) run.log.shift();
+    run.log.push(message);
+  }
+
+  function score(current) {
+    return 100 * current.deepest + 10 * current.kills + (current.won ? 500 + current.resource : 0);
+  }
+
+  // Only aggregate records and the mute setting are stored.
+  function readMeta() {
+    const data = { runs: 0, wins: 0, deepestFloor: 0, bestTurns: null, totalKills: 0,
+      bestScore: 0, bestSeed: "", achievements: [], muted: false };
+    try {
+      const saved = JSON.parse(localStorage.getItem(metaKey));
+      if (!saved) return data;
+      for (const key of ["runs", "wins", "deepestFloor", "bestTurns", "totalKills", "bestScore"]) {
+        if (Number.isSafeInteger(saved[key]) && saved[key] >= 0) data[key] = saved[key];
+      }
+      data.bestSeed = alphanumeric(saved.bestSeed).slice(0, 12);
+      data.muted = saved.muted === true;
+      if (Array.isArray(saved.achievements)) {
+        data.achievements = ["First Light", "Wardbreaker", "Shadow Pilgrim"].filter(name => saved.achievements.includes(name));
+      }
+    } catch {}
+    return data;
+  }
+
+  function saveMeta() {
+    try { localStorage.setItem(metaKey, JSON.stringify(meta)); } catch {}
+  }
+
+  function recordRun() {
+    if (run.recorded) return;
+    run.recorded = true;
+    meta.runs++;
+    meta.totalKills += run.kills;
+    if (run.deepest > meta.deepestFloor) {
+      meta.deepestFloor = run.deepest;
+      run.records.push("depth");
+    }
+    if (score(run) > meta.bestScore) {
+      meta.bestScore = score(run);
+      meta.bestSeed = run.seed;
+      run.records.push("score");
+    }
+    if (run.won) {
+      meta.wins++;
+      if (meta.bestTurns === null || run.turn < meta.bestTurns) {
+        meta.bestTurns = run.turn;
+        run.records.push("turns");
+      }
+    }
+    const achievements = [];
+    if (run.won) achievements.push("First Light");
+    if (run.wardenDefeated) achievements.push("Wardbreaker");
+    if (run.won && run.floor.enemies.some(enemy => enemy.type === wardenType)) achievements.push("Shadow Pilgrim");
+    run.earned = achievements.filter(name => !meta.achievements.includes(name));
+    meta.achievements.push(...run.earned);
+    saveMeta();
+  }
+
+  // Synthesized audio starts only on an actual browser key event.
+  function startAudio() {
+    try {
+      if (!audioContext) {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        if (!Context) return;
+        audioContext = new Context();
+        masterGain = audioContext.createGain();
+        masterGain.gain.value = meta.muted ? 0 : .3;
+        masterGain.connect(audioContext.destination);
+        const length = Math.floor(audioContext.sampleRate * .025);
+        swordNoise = audioContext.createBuffer(1, length, audioContext.sampleRate);
+        const random = seededRandom("emberdeep:audio");
+        const samples = swordNoise.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = (2 * random() - 1) * (1 - i / length);
+      }
+      if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    } catch {}
+  }
+
+  function sound(name) {
+    if (meta.muted || !masterGain || audioContext.state !== "running") return;
+    try {
+      const now = audioContext.currentTime;
+      for (const [wave, initial, final, delay, duration, volume] of sounds[name]) {
+        const start = now + delay;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = wave;
+        oscillator.frequency.setValueAtTime(initial, start);
+        oscillator.frequency.exponentialRampToValueAtTime(final, start + duration);
+        gain.gain.setValueAtTime(.001, start);
+        gain.gain.linearRampToValueAtTime(volume, start + .005);
+        gain.gain.exponentialRampToValueAtTime(.001, start + duration);
+        oscillator.connect(gain).connect(masterGain);
+        oscillator.start(start);
+        oscillator.stop(start + duration);
+      }
+      if (name === "sword" && swordNoise) {
+        const noise = audioContext.createBufferSource();
+        const gain = audioContext.createGain();
+        noise.buffer = swordNoise;
+        gain.gain.value = .12;
+        noise.connect(gain).connect(masterGain);
+        noise.start(now);
+      }
+    } catch {}
+  }
+
+  function toggleMute() {
+    meta.muted = !meta.muted;
+    if (masterGain) masterGain.gain.value = meta.muted ? 0 : .3;
+    saveMeta();
+    if (fsm === "PLAYER_INPUT") log(meta.muted ? "Sound muted." : "Sound on.");
+    invalidate();
+  }
+
+  function enemyAt(floor, x, y) {
+    return floor.enemies.find(enemy => enemy.x === x && enemy.y === y);
+  }
+
+  function tileDistance(from, to) {
+    return Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y));
+  }
+
+  function unitDirection(dx, dy) {
+    return Number.isInteger(dx) && Number.isInteger(dy) && Math.max(Math.abs(dx), Math.abs(dy)) === 1;
+  }
+
+  function threatens(tiles, enemy, player) {
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
+    return Math.max(Math.abs(dx), Math.abs(dy)) === 1 && canStep(tiles, enemy.x, enemy.y, dx, dy);
+  }
+
+  function hurtPlayer(damage, cause, minimum = 0) {
+    if (run.godMode || damage <= 0) return;
+    const before = run.hp;
+    run.hp = Math.max(minimum, run.hp - damage);
+    const lost = before - run.hp;
+    if (lost > 0) {
+      floatText(run.floor.player, "-" + lost, "#ff8d80");
+      addEffect("flash", 120, { subject: "player" });
+      effects = effects.filter(effect => effect.kind !== "shake");
+      addEffect("shake", Math.min(250, 100 + 50 * lost), { amplitude: Math.min(6, 2 * lost) });
+    }
+    if (run.hp === 0) endDeath(cause);
+  }
+
+  function endDeath(cause) {
+    run.cause = cause;
+    fsm = "GAME_OVER";
+    addEffect("summary", 300);
+    recordRun();
+  }
+
+  function enemyAttack(enemy, verb) {
+    const damage = Math.max(0, enemyKinds.get(enemy.type).damage - (run.statuses.stoneskin ? 2 : 0));
+    if (enemy.type === "Mana Leech") run.mp = Math.max(0, run.mp - 2);
+    if (!run.godMode) log("The " + enemy.type + " " + verb + " you for " + damage + ".");
+    hurtPlayer(damage, enemy.type);
+  }
+
+  function sentryTurn(enemy, floor) {
+    if (enemy.lane) {
+      const path = [];
+      for (const { x, y } of enemy.lane) {
+        path.push({ x, y });
+        if (floor.player.x === x && floor.player.y === y) {
+          enemyAttack(enemy, "shoots");
+          break;
+        }
+        const target = enemyAt(floor, x, y);
+        if (target) {
+          damageEnemy(target, enemyKinds.get(enemy.type).damage, false, enemy.type);
+          break;
+        }
+      }
+      addEffect("stone", 150, { origin: enemy, path });
+      enemy.lane = null;
+      enemy.cooldown = true;
+    } else if (enemy.cooldown) {
+      enemy.cooldown = false;
+    } else {
+      const dx = floor.player.x - enemy.x;
+      const dy = floor.player.y - enemy.y;
+      if ((!dx || !dy) && tileDistance(enemy, floor.player) <= 6 && lineOfSight(floor.tiles, enemy, floor.player)) {
+        enemy.lane = trace(floor.tiles, enemy, Math.sign(dx), Math.sign(dy), 6);
+        log("A Gargoyle Sentry locks its lane.");
+      }
+    }
+  }
+
+  function wardenTurn(enemy, floor) {
+    const { player, tiles } = floor;
+    switch (enemy.phase) {
+      case "ready":
+        if (tileDistance(enemy, player) <= 2 && lineOfSight(tiles, enemy, player)) {
+          enemy.mark = { ...player };
+          enemy.phase = "windup2";
+          log("The Heart Warden raises its fists.");
+        }
+        break;
+      case "windup2":
+        enemy.phase = "windup1";
+        break;
+      case "windup1":
+        log("The Heart Warden slams the marked tiles.");
+        addEffect("slam", 150, { origin: enemy.mark });
+        if (tileDistance(enemy.mark, player) <= 1) enemyAttack(enemy, "slams");
+        for (const other of [...floor.enemies]) {
+          if (other !== enemy && tileDistance(enemy.mark, other) <= 1) {
+            damageEnemy(other, enemyKinds.get(enemy.type).damage, false, enemy.type);
+          }
+        }
+        enemy.mark = null;
+        enemy.phase = "slam";
+        break;
+      case "slam":
+        enemy.phase = "recover";
+        log("The Heart Warden's armor opens as it recovers.");
+        break;
+      case "recover":
+        enemy.phase = "ready";
+        break;
+    }
+  }
+
+  function enemiesActThisTurn() {
+    return !run.statuses.haste || run.statuses.haste % 2 === 1;
+  }
+
+  function enemyTurn() {
+    const floor = run.floor;
+    const { tiles, player, enemies } = floor;
+    for (const enemy of enemies) {
+      if (!enemy.awake && tileDistance(player, enemy) <= 6 && lineOfSight(tiles, enemy, player)) enemy.awake = true;
+    }
+    if (!enemiesActThisTurn()) return;
+    const distances = distanceMap(tiles, player, directions);
+    for (const enemy of [...enemies]) {
+      if (!enemy.awake || enemy.hp <= 0) continue;
+      if (enemy.stunned) {
+        enemy.stunned--;
+        continue;
+      }
+      const fleeing = enemy.confused > 0;
+      if (fleeing) enemy.confused--;
+      if (enemy.type === sentryType) {
+        if (!fleeing) sentryTurn(enemy, floor);
+        if (fsm === "GAME_OVER") return;
+        continue;
+      }
+      if (enemy.type === wardenType) {
+        wardenTurn(enemy, floor);
+        if (fsm === "GAME_OVER") return;
+        continue;
+      }
+      if (!fleeing && threatens(tiles, enemy, player)) {
+        enemyAttack(enemy, enemy.type === "Warded Wisp" ? "burns" : "bites");
+        if (fsm === "GAME_OVER") return;
+        continue;
+      }
+      const currentDistance = distances[enemy.y * cols + enemy.x];
+      for (const [dx, dy] of directions) {
+        const x = enemy.x + dx;
+        const y = enemy.y + dy;
+        if (!canStep(tiles, enemy.x, enemy.y, dx, dy)) continue;
+        const nextDistance = distances[y * cols + x];
+        if ((fleeing ? nextDistance <= currentDistance : nextDistance !== currentDistance - 1) ||
+            (x === player.x && y === player.y) || enemyAt(floor, x, y)) continue;
+        enemy.x = x;
+        enemy.y = y;
+        break;
+      }
+    }
+  }
+
+  function damageEnemy(enemy, damage, spell = false, source = "You") {
+    if (spell && enemy.warded) {
+      enemy.warded = false;
+      log("The Warded Wisp's ward breaks.");
+    }
+    enemy.hp -= damage;
+    floatText(enemy, "-" + damage, "#fff0db");
+    addEffect("flash", 120, { subject: enemy });
+    if (enemy.hp > 0) {
+      enemy.awake = true;
+      log(source + (source === "You" ? " hit " : " hits ") + "the " + enemy.type + " for " + damage + ".");
+    } else {
+      if (source === "You") run.kills++;
+      run.floor.enemies.splice(run.floor.enemies.indexOf(enemy), 1);
+      if (enemy.type === wardenType) run.wardenDefeated = true;
+      log(source + (source === "You" ? " slay " : " slays ") + "the " + enemy.type + ".");
+    }
+  }
+
+  function melee(enemy) {
+    if (enemy.warded) {
+      log("WARDED! A spell can break the Wisp's ward.");
+      floatText(enemy, "WARDED", "#9fe7ff", 12);
+      return;
+    }
+    const recovering = enemy.phase === "recover";
+    const stagger = enemy.stunned || enemy.hammerStagger || recovering;
+    const damage = Math.max(1, weaponDamage() + (stagger ? 1 : 0) - (recovering ? 0 : enemy.armor));
+    enemy.hammerStagger = false;
+    if (stagger) floatText(enemy, "CRIT!", "#ffce72", 12);
+    damageEnemy(enemy, damage);
+    sound("sword");
+    addMana(2);
+    if (run.weapon.name === "Warhammer" && run.combatRandom() < 0.30 && enemy.hp > 0 && enemy.type !== wardenType) {
+      stunEnemy(enemy, 1);
+      enemy.hammerStagger = true;
+    }
+  }
+
+  function weaponDamage() {
+    return Math.max(1, run.weapon.damage - (run.statuses.rust ? 1 : 0));
+  }
+
+  function stunEnemy(enemy, duration) {
+    if (enemy.type === wardenType) return;
+    enemy.stunned = Math.max(enemy.stunned, duration);
+    enemy.lane = null;
+  }
+
+  function enterTile(x, y) {
+    const { exit } = run.floor;
+    run.floor.player = { x, y };
+    if (x === exit.x && y === exit.y) {
+      log(exit.kind === "stairs" ? "Enter to descend the stairs." : "Enter to relight the Heartflame.");
+    }
+    pickUp(true);
+  }
+
+  function move(dx, dy) {
+    if (!unitDirection(dx, dy)) return false;
+    if (run.statuses.confused) { dx = -dx; dy = -dy; }
+    const floor = run.floor;
+    const { tiles, player } = floor;
+    if (!canStep(tiles, player.x, player.y, dx, dy)) return false;
+    const x = player.x + dx;
+    const y = player.y + dy;
+    const enemy = enemyAt(floor, x, y);
+    if (enemy) {
+      melee(enemy);
+    } else {
+      enterTile(x, y);
+      run.lastMove = { dx, dy };
+    }
+    return true;
+  }
+
+  // Spells and potions share the exact path used for the aiming preview.
+  function trace(tiles, origin, dx, dy, range) {
+    let { x, y } = origin;
+    const path = [];
+    for (let step = 0; step < range; step++) {
+      if (!canStep(tiles, x, y, dx, dy)) break;
+      x += dx;
+      y += dy;
+      path.push({ x, y });
+    }
+    return path;
+  }
+
+  function projectile(dx, dy, range) {
+    const floor = run.floor;
+    const path = trace(floor.tiles, floor.player, dx, dy, range);
+    for (let i = 0; i < path.length; i++) {
+      const enemy = enemyAt(floor, path[i].x, path[i].y);
+      if (enemy) return { path: path.slice(0, i + 1), enemy };
+    }
+    return { path, enemy: null };
+  }
+
+  function validShadow(x, y) {
+    const { player, tiles, visible } = run.floor;
+    const distance = tileDistance(player, { x, y });
+    return Number.isInteger(x) && Number.isInteger(y) && distance > 0 &&
+      distance <= spellBook[1].range && open(tiles, x, y) &&
+      visible[y * cols + x] === 1 && !enemyAt(run.floor, x, y);
+  }
+
+  function shadowTiles() {
+    const { x, y } = run.floor.player;
+    const range = spellBook[1].range;
+    const choices = [];
+    for (let dy = -range; dy <= range; dy++) {
+      for (let dx = -range; dx <= range; dx++) {
+        if (validShadow(x + dx, y + dy)) choices.push({ x: x + dx, y: y + dy });
+      }
+    }
+    return choices;
+  }
+
+  function availableSpell(slot) {
+    const spell = Number.isInteger(slot) && run.learned[slot] ? spellBook[slot] : null;
+    if (!spell) log("You have not learned that spell.");
+    else if (run.mp < spell.cost) log("Not enough MP (" + spell.cost + " needed).");
+    else return spell;
+    return null;
+  }
+
+  function castSpell(action) {
+    const spell = availableSpell(action.spell);
+    if (!spell) return null;
+    const origin = run.floor.player;
+    const { dx, dy, x, y } = action;
+    if (spell.slot === 0) {
+      if (!unitDirection(dx, dy)) return null;
+      const { path, enemy } = projectile(dx, dy, spell.range);
+      run.mp -= spell.cost;
+      log("You cast Ember Bolt.");
+      if (enemy) damageEnemy(enemy, 4, true);
+      return { kind: "bolt", origin, path, duration: 200, dx, dy };
+    }
+    if (spell.slot === 1 && !validShadow(x, y)) {
+      log("No footing there.");
+      return null;
+    }
+    run.mp -= spell.cost;
+    log("You cast " + spell.name + ".");
+    if (spell.slot === 1) {
+      enterTile(x, y);
+      return { kind: "blink", origin, duration: 150 };
+    }
+    if (spell.slot === 2) {
+      for (const enemy of [...run.floor.enemies]) {
+        if (tileDistance(origin, enemy) !== 1) continue;
+        damageEnemy(enemy, 3, true);
+        if (enemy.hp > 0) stunEnemy(enemy, 2);
+      }
+      return { kind: "frost", origin, duration: 200 };
+    }
+    healPlayer(3);
+    return { kind: "mend", origin, duration: 200 };
+  }
+
+  function throwPotion({ slot, dx, dy }) {
+    const type = Number.isInteger(slot) ? run.pack[slot] : null;
+    if (!type || !unitDirection(dx, dy)) return null;
+    if (itemCategories.get(type) !== "potion") {
+      log("Only potions can be thrown.");
+      return null;
+    }
+    const { path, enemy } = projectile(dx, dy, throwRules.throwRange);
+    run.pack[slot] = null;
+    log("The potion shatters. The splash " + potionSplashes[type] + ".");
+    if (enemy) {
+      if (type === "Mend Wounds") {
+        const before = enemy.hp;
+        enemy.hp = Math.min(enemyKinds.get(enemy.type).hp, enemy.hp + 4);
+        if (enemy.hp > before) floatText(enemy, "+" + (enemy.hp - before), "#80e3a2");
+      } else {
+        damageEnemy(enemy, 1, type === "Mana Surge");
+        if (type === "Confusion" && enemy.hp > 0 && enemy.type !== wardenType) {
+          enemy.confused = 5;
+          enemy.lane = null;
+        }
+      }
+    }
+    return {
+      kind: "potion", origin: run.floor.player, path, color: run.disguises.get(type).color,
+      duration: 30 * Math.max(1, path.length)
+    };
+  }
+
+  function clearAnimation() {
+    clearTimeout(animationTimer);
+    animationTimer = null;
+    animation = null;
+  }
+
+  function playAnimation(effect) {
+    fsm = "ANIMATING";
+    animation = { ...effect, started: performance.now() };
+    animationTimer = setTimeout(() => {
+      clearAnimation();
+      finishTurn();
+      invalidate();
+    }, effect.duration);
+  }
+
+  function addEffect(kind, duration, detail = {}) {
+    effects.push({ kind, duration, started: performance.now(), ...detail });
+  }
+
+  function floatText(tile, value, color, lift = 0) {
+    addEffect("number", 600, { tile: { x: tile.x, y: tile.y }, value, color, lift });
+  }
+
+  function liveEffects(now) {
+    return effects.filter(effect => now - effect.started < effect.duration);
+  }
+
+  function shakeOffset(active, now) {
+    const shake = active.find(effect => effect.kind === "shake");
+    if (!shake) return 0;
+    const elapsed = now - shake.started;
+    const direction = Math.floor(elapsed / 24) % 2 ? -1 : 1;
+    return direction * shake.amplitude * (1 - elapsed / shake.duration);
+  }
+
+  function finishTurn(withEnemies = true) {
+    fsm = "ENEMY_TURN";
+    if (withEnemies) enemyTurn();
+    if (fsm === "GAME_OVER") return;
+    triggerTraps();
+    if (fsm === "GAME_OVER") return;
+    const previousTorch = run.resource;
+    run.resource = Math.max(run.godMode ? 1 : 0, run.resource - 1);
+    if (run.resource !== previousTorch && torchWarnings[run.resource]) log(torchWarnings[run.resource]);
+    run.darkTurns = run.resource ? 0 : run.darkTurns + 1;
+    if (run.darkTurns && run.darkTurns % 5 === 0) {
+      log("The dark claims 1 HP.");
+      hurtPlayer(1, "the dark");
+    }
+    for (const key of Object.keys(run.statuses)) {
+      if (run.statuses[key]) run.statuses[key]--;
+    }
+    updateVisibility(run.floor, run.resource);
+    if (fsm !== "GAME_OVER") {
+      fsm = "PLAYER_INPUT";
+      if (run.hp <= 3) sound("heartbeat");
+    }
+  }
+
+  function trapPhase(trap, turn) {
+    return (turn + trap.offset) % 3;
+  }
+
+  function triggerTraps() {
+    const { traps, player } = run.floor;
+    for (const trap of traps) {
+      if (trapPhase(trap, run.turn) !== 2) continue;
+      if (tileDistance(player, trap) === 0) {
+        const damage = run.statuses.stoneskin ? 0 : 2;
+        if (!run.godMode) log("A Rune Trap hits you for " + damage + ".");
+        hurtPlayer(damage, "Rune Trap");
+        if (fsm === "GAME_OVER") return;
+      }
+      const enemy = enemyAt(run.floor, trap.x, trap.y);
+      if (enemy) damageEnemy(enemy, 2, false, "Rune Trap");
+    }
+  }
+
+  function descend(instant) {
+    const { player, exit, depth } = run.floor;
+    if (player.x !== exit.x || player.y !== exit.y) {
+      log("No stairs here.");
+      return;
+    }
+    run.turn++;
+    finishTurn(false);
+    if (fsm === "GAME_OVER") return;
+    if (exit.kind === "core") {
+      run.won = true;
+      fsm = "VICTORY";
+      log("The Heartflame roars back to life!");
+      addEffect("summary", 300);
+      recordRun();
+    } else {
+      const previous = instant ? null : captureCanvas();
+      enterFloor(depth + 1);
+      fsm = "TRANSITION";
+      if (instant) finishTransition();
+      else {
+        transitionImage = previous;
+        addEffect("transition", 800);
+        transitionTimer = setTimeout(finishTransition, 800);
+      }
+    }
+  }
+
+  function act(action, instant = false) {
+    if (helpOpen || !action || (fsm !== "PLAYER_INPUT" && !(fsm === "TARGETING" && targeting?.type === action.type))) return;
+    let effect;
+    switch (action.type) {
+      case "move":
+        if (!move(action.dx, action.dy)) return;
+        break;
+      case "wait":
+        addMana(1);
+        break;
+      case "descend":
+        descend(instant);
+        invalidate();
+        return;
+      case "pickup":
+        if (!pickUp(false)) {
+          invalidate();
+          return;
+        }
+        break;
+      case "use":
+        if (!useItem(action.slot)) return;
+        packOpen = false;
+        break;
+      case "throw":
+        effect = throwPotion(action);
+        break;
+      case "cast":
+        effect = castSpell(action);
+        break;
+      default:
+        return;
+    }
+    if (action.type === "cast" || action.type === "throw") {
+      if (!effect) {
+        invalidate();
+        return;
+      }
+      if (action.type === "cast") sound("spell");
+      resetInput();
+    }
+    run.turn++;
+    if (effect && !instant) playAnimation(effect);
+    else finishTurn();
+    invalidate();
+  }
+
+  // Keyboard UI
+  function resetInput() {
+    packOpen = false;
+    choosingPotion = false;
+    targeting = null;
+    helpOpen = false;
+  }
+
+  function cancelInput() {
+    resetInput();
+    fsm = "PLAYER_INPUT";
+    invalidate();
+  }
+
+  function aimBolt() {
+    const { player, enemies, visible } = run.floor;
+    let nearest = Infinity;
+    let direction = run.lastMove;
+    for (const enemy of enemies) {
+      const dx = enemy.x - player.x;
+      const dy = enemy.y - player.y;
+      const distance = tileDistance(player, enemy);
+      if ((!dx || !dy || Math.abs(dx) === Math.abs(dy)) &&
+          visible[enemy.y * cols + enemy.x] && distance < nearest) {
+        nearest = distance;
+        direction = { dx: Math.sign(dx), dy: Math.sign(dy) };
+      }
+    }
+    return direction;
+  }
+
+  function aimShadow() {
+    const player = run.floor.player;
+    let best = player;
+    let nearest = Infinity;
+    for (const tile of shadowTiles()) {
+      const distance = tileDistance(player, tile);
+      const east = tile.y === player.y && tile.x > player.x;
+      if (distance < nearest || (distance === nearest && east)) {
+        best = tile;
+        nearest = distance;
+      }
+    }
+    return best;
+  }
+
+  function selectSpell(slot) {
+    const spell = availableSpell(slot);
+    if (spell) {
+      const aim = slot === 0 ? aimBolt() : slot === 1 ? aimShadow() : {};
+      targeting = { type: "cast", spell: slot, ...aim };
+      fsm = "TARGETING";
+    }
+    invalidate();
+  }
+
+  function selectPotion(slot) {
+    const type = run.pack[slot];
+    if (!type) return;
+    if (itemCategories.get(type) === "potion") {
+      choosingPotion = false;
+      targeting = { type: "throw", slot, ...run.lastMove };
+      fsm = "TARGETING";
+    } else {
+      log("Only potions can be thrown.");
+    }
+    invalidate();
+  }
+
+  function aimKey(key, step) {
+    const { type, spell } = targeting;
+    if (key === "Escape") {
+      cancelInput();
+    } else if (key === "Enter" || (type === "throw" ? key.toLowerCase() === "t" : key === String(spell + 1))) {
+      act(targeting);
+    } else if (step && (type === "throw" || spell < 2)) {
+      if (spell === 1) {
+        const { x, y } = run.floor.player;
+        const range = spellBook[1].range;
+        targeting.x = Math.min(cols - 1, x + range, Math.max(0, x - range, targeting.x + step.dx));
+        targeting.y = Math.min(rows - 1, y + range, Math.max(0, y - range, targeting.y + step.dy));
+      } else {
+        targeting.dx = step.dx;
+        targeting.dy = step.dy;
+      }
+      invalidate();
+    }
+  }
+
+  const movement = [
+    { keys: ["ArrowUp", "w", "k"], dx: 0, dy: -1, action: "Move / bump-attack north" },
+    { keys: ["ArrowDown", "s", "j"], dx: 0, dy: 1, action: "Move / bump-attack south" },
+    { keys: ["ArrowLeft", "a", "h"], dx: -1, dy: 0, action: "Move / bump-attack west" },
+    { keys: ["ArrowRight", "d", "l"], dx: 1, dy: 0, action: "Move / bump-attack east" },
+    { keys: ["y"], dx: -1, dy: -1, action: "Move / bump-attack northwest" },
+    { keys: ["u"], dx: 1, dy: -1, action: "Move / bump-attack northeast" },
+    { keys: ["b"], dx: -1, dy: 1, action: "Move / bump-attack southwest" },
+    { keys: ["n"], dx: 1, dy: 1, action: "Move / bump-attack southeast" }
+  ];
+  const movementKeys = new Map(movement.flatMap(move => move.keys.map(key => [key, move])));
+  const controls = [
+    ...movement.flatMap(({ keys, action }) => keys.map(key => ({ key, action: action + " / aim while targeting" }))),
+    { key: " ", action: "Wait" },
+    { key: ".", action: "Wait" },
+    { key: "1", action: "Select / confirm spell 1 or use item 1" },
+    { key: "2", action: "Select / confirm spell 2 or use item 2" },
+    { key: "3", action: "Select / confirm spell 3 or use item 3" },
+    { key: "4", action: "Select / confirm spell 4 or use item 4" },
+    { key: "5", action: "Use item 5 in inventory" },
+    { key: "6", action: "Use item 6 in inventory" },
+    { key: "Enter", action: "Start / descend / relight the Heartflame / skip transition / confirm aim" },
+    { key: "Escape", action: "Cancel targeting, inventory or throw prompt" },
+    { key: "i", action: "Open / close inventory" },
+    { key: "e", action: "Open / close inventory" },
+    { key: "t", action: "Select a potion to throw / confirm throw" },
+    { key: "g", action: "Pick up" },
+    { key: ">", action: "Descend / relight the Heartflame" },
+    { key: "?", action: "Help" },
+    { key: "m", action: "Mute / unmute" },
+    { key: "r", action: "New run on death or victory" },
+    { key: "R", action: "Abandon and start a new run" },
+    { key: "Backspace", action: "Delete the last seed character on the title screen" },
+    ...Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", key => ({ key, action: "Type a seed on the title screen" }))
+  ];
+  const controlKeys = new Set(controls.map(control => control.key));
+
+  function handleKey(event) {
+    const { key } = event;
+    if (event.isTrusted && audioContext?.state !== "running") startAudio();
+    if (helpOpen) {
+      if (controlKeys.has(key)) event.preventDefault();
+      helpOpen = false;
+      invalidate();
+      return;
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (controlKeys.has(key)) event.preventDefault();
+    if (fsm === "ANIMATING" || fsm === "ENEMY_TURN") return;
+    // At the seed prompt, plain m is part of a seed.
+    if ((key === "M" && fsm === "TITLE") ||
+        (key.toLowerCase() === "m" && ["PLAYER_INPUT", "GAME_OVER", "VICTORY"].includes(fsm))) {
+      toggleMute();
+      return;
+    }
+    if (key === "?" && ["TITLE", "PLAYER_INPUT", "GAME_OVER", "VICTORY"].includes(fsm)) {
+      helpOpen = true;
+      invalidate();
+      return;
+    }
+    if (fsm === "TITLE") {
+      if (key === "Enter") {
+        startRun(seedDraft || titleSeed);
+      } else if (key === "Backspace") {
+        seedDraft = seedDraft.slice(0, -1);
+        replaceSeedDraft = false;
+        invalidate();
+      } else if (/^[a-z0-9]$/i.test(key)) {
+        if (replaceSeedDraft) seedDraft = "";
+        seedDraft = (seedDraft + key.toUpperCase()).slice(0, 12);
+        replaceSeedDraft = false;
+        invalidate();
+      }
+      return;
+    }
+    if (fsm === "GAME_OVER" || fsm === "VICTORY") {
+      if (key.toLowerCase() === "r") startRun();
+      return;
+    }
+    const lower = key.toLowerCase();
+    if (key === "R" || (lower === "r" && event.shiftKey)) {
+      recordRun();
+      startRun();
+      return;
+    }
+    if (fsm === "TRANSITION") {
+      if (key === "Enter") finishTransition();
+      return;
+    }
+    const step = movementKeys.get(key) || movementKeys.get(lower);
+    const slot = /^[1-6]$/.test(key) ? Number(key) - 1 : -1;
+    if (fsm === "TARGETING") {
+      aimKey(key, step);
+      return;
+    }
+    if (fsm !== "PLAYER_INPUT") return;
+    if (choosingPotion) {
+      if (key === "Escape") cancelInput();
+      else if (slot >= 0) selectPotion(slot);
+      return;
+    }
+    if (lower === "t") {
+      packOpen = false;
+      choosingPotion = true;
+      invalidate();
+      return;
+    }
+    if (packOpen) {
+      if (slot >= 0) act({ type: "use", slot });
+      else cancelInput();
+      return;
+    }
+    if (lower === "i" || lower === "e") {
+      packOpen = true;
+      invalidate();
+    } else if (slot >= 0 && slot < 4) selectSpell(slot);
+    else if (step) act({ type: "move", dx: step.dx, dy: step.dy });
+    else if (key === " " || key === ".") act({ type: "wait" });
+    else if (key === ">" || key === "Enter") act({ type: "descend" });
+    else if (lower === "g") act({ type: "pickup" });
+  }
+  window.addEventListener("keydown", handleKey);
+  window.addEventListener("contextmenu", event => {
+    if (fsm === "TARGETING" || (fsm === "PLAYER_INPUT" && (packOpen || choosingPotion))) {
+      event.preventDefault();
+      cancelInput();
+    }
+  });
+
+  // Canvas rendering
+  const canvas = document.querySelector("#game");
+  let ctx = canvas.getContext("2d");
+  const spriteCache = new Map();
+  let frame = null;
+
+  function invalidate() {
+    if (frame === null) frame = requestAnimationFrame(draw);
+  }
+
+  function cachedSprite(key, paint, x, y, flash = false) {
+    const cacheKey = key + (flash ? ":flash" : "");
+    if (!spriteCache.has(cacheKey)) {
+      const sprite = document.createElement("canvas");
+      sprite.width = sprite.height = tileSize * 2;
+      const main = ctx;
+      ctx = sprite.getContext("2d");
+      ctx.scale(2, 2);
+      paint();
+      if (flash) {
+        ctx.globalCompositeOperation = "source-in";
+        rect(0, 0, tileSize, tileSize, "#fff");
+      }
+      ctx = main;
+      spriteCache.set(cacheKey, sprite);
+    }
+    ctx.drawImage(spriteCache.get(cacheKey), x, y, tileSize, tileSize);
+  }
+
+  function captureCanvas() {
+    const copy = document.createElement("canvas");
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    copy.getContext("2d").drawImage(canvas, 0, 0);
+    return copy;
+  }
+
+  function rect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  function text(value, x, y, color = "#e4d8ca", font = "13px monospace", maxWidth = width - x) {
+    ctx.fillStyle = color;
+    ctx.font = font;
+    ctx.textBaseline = "middle";
+    ctx.fillText(value, x, y, maxWidth);
+  }
+
+  function polygon(color, points) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function ellipse(x, y, rx, ry, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function terrain(tile, x, y, col, row) {
+    const tone = (col + row * 2) % 3;
+    if (tile === "#") {
+      rect(x, y, tileSize, tileSize, "#221e28");
+      rect(x + 1, y + 1, 18, 17, ["#3a3440", "#403742", "#362f3c"][tone]);
+      rect(x + 1, y + 1, 18, 2, "#4b404c");
+      rect(x + 1, y + 9, 18, 1, "#251f2b");
+      rect(x + 8, y + 2, 1, 7, "#2a2430");
+      rect(x + 13, y + 10, 1, 7, "#2a2430");
+    } else {
+      rect(x, y, tileSize, tileSize, ["#1c1a22", "#211d25", "#23202a"][tone]);
+      rect(x + 1, y + 19, 18, 1, "#16141a");
+      rect(x + 5 + tone * 4, y + 5 + tone * 2, 2, 1, "#3c303b");
+    }
+  }
+
+  function flame(x, y, lit) {
+    polygon(lit ? "#e68a44" : "#9b4a34",
+      [[x - 4, y + 3], [x - 4, y], [x, y - 6], [x + 1, y - 1], [x + 3, y - 3], [x + 4, y + 3]]);
+    polygon(lit ? "#ffce72" : "#c36a41", [[x - 2, y + 3], [x, y - 1], [x + 2, y + 3]]);
+  }
+
+  function exitSprite(exit, x, y) {
+    if (exit.kind === "stairs") {
+      rect(x + 3, y + 3, 14, 14, "#131016");
+      for (let step = 0; step < 4; step++) {
+        rect(x + 3 + step, y + 4 + step * 3, 14 - step * 2, 2, step % 2 ? "#ba753b" : "#e0a040");
+      }
+    } else {
+      rect(x + 5, y + 16, 10, 2, "#625761");
+      rect(x + 8, y + 11, 4, 6, "#867b84");
+      polygon("#b1a0a0", [[x + 4, y + 9], [x + 16, y + 9], [x + 13, y + 13], [x + 7, y + 13]]);
+      flame(x + 10, y + 6, false);
+    }
+  }
+
+  function knight(x, y) {
+    ellipse(x + 10, y + 17, 8, 2, "#110e15");
+    polygon("#6c5f70", [[x + 6, y + 8], [x + 13, y + 8], [x + 16, y + 16], [x + 4, y + 17]]);
+    rect(x + 7, y + 15, 3, 3, "#8a8997");
+    rect(x + 11, y + 15, 3, 3, "#8a8997");
+    polygon("#c8d0d8", [[x + 7, y + 4], [x + 10, y + 2], [x + 13, y + 4], [x + 13, y + 9], [x + 7, y + 9]]);
+    rect(x + 8, y + 6, 5, 1, "#332d37");
+    polygon("#aebbc5", [[x + 9, y + 9], [x + 16, y + 9], [x + 15, y + 14], [x + 12, y + 17], [x + 9, y + 14]]);
+    rect(x + 12, y + 10, 1, 5, "#746877");
+    rect(x + 4, y + 8, 2, 7, "#795744");
+    polygon("#f2a35a", [[x + 2, y + 9], [x + 2, y + 6], [x + 5, y + 3], [x + 7, y + 8], [x + 5, y + 9]]);
+  }
+
+  function graveRat(x, y) {
+    ellipse(x + 10, y + 16, 8, 2, "#110e15");
+    rect(x + 1, y + 12, 6, 1, "#987064");
+    rect(x + 1, y + 10, 1, 2, "#987064");
+    ellipse(x + 10, y + 12, 6, 4, "#9a8470");
+    polygon("#b89c88", [[x + 12, y + 8], [x + 16, y + 10], [x + 19, y + 14], [x + 12, y + 15]]);
+    ellipse(x + 13, y + 8, 2, 2, "#826651");
+    rect(x + 15, y + 11, 1, 1, "#ff6d63");
+  }
+
+  function enemySprite(enemy, x, y) {
+    if (enemy.type === "Warded Wisp") {
+      polygon(enemy.warded ? "#7fe0ff" : "#d8f0ff",
+        [[x + 10, y + 3], [x + 12, y + 8], [x + 15, y + 12], [x + 13, y + 16],
+          [x + 7, y + 16], [x + 5, y + 12], [x + 9, y + 8]]);
+      ellipse(x + 10, y + 13, 2, 2, "#f1fbff");
+      if (enemy.warded) {
+        ctx.strokeStyle = "#7fe0ff";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(x + 10, y + 10, 8, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (enemy.type === "Mana Leech") {
+      ellipse(x + 7, y + 13, 5, 3, "#7748a4");
+      ellipse(x + 10, y + 12, 4, 4, "#9058bb");
+      ellipse(x + 14, y + 11, 4, 4, "#a060d0");
+      ellipse(x + 15, y + 11, 2, 2, "#ef78be");
+      ellipse(x + 15, y + 11, 1, 1, "#57234e");
+    } else if (enemy.type === sentryType) {
+      polygon("#61646f", [[x + 1, y + 5], [x + 7, y + 8], [x + 10, y + 6], [x + 13, y + 8],
+        [x + 19, y + 5], [x + 17, y + 14], [x + 3, y + 14]]);
+      rect(x + 6, y + 7, 8, 8, "#8a8f96");
+      rect(x + 8, y + 4, 4, 4, "#a5a5ad");
+      rect(x + 7, y + 9, 2, 1, "#ff4040");
+      rect(x + 11, y + 9, 2, 1, "#ff4040");
+      rect(x + 3, y + 16, 14, 3, "#62616b");
+    } else if (enemy.type === wardenType) {
+      rect(x + 4, y + 5, 12, 13, "#714627");
+      rect(x + 7, y + 2, 6, 6, "#b07030");
+      rect(x + 7, y + 5, 6, 1, "#332329");
+      rect(x + 2, y + 6, 5, 7, "#b07030");
+      rect(x + 13, y + 6, 5, 7, "#b07030");
+      ellipse(x + 10, y + 11, 3, 3, enemy.phase === "recover" ? "#ffce72" : "#ff7a20");
+      rect(x + 4, y + 16, 5, 3, "#b07030");
+      rect(x + 11, y + 16, 5, 3, "#b07030");
+    } else graveRat(x, y);
+  }
+
+  function enemyIntent(enemy, x, y) {
+    const { tiles, player } = run.floor;
+    const stationary = enemy.type === sentryType || enemy.type === wardenType;
+    if (enemy.stunned || enemy.confused || (stationary ? !enemy.lane :
+        !enemiesActThisTurn() || !threatens(tiles, enemy, player))) return;
+    polygon("#b52c38", [[x + 10, y], [x + 6, y + 7], [x + 14, y + 7]]);
+    rect(x + 10, y + 2, 1, 2, "#fff0db");
+    rect(x + 10, y + 5, 1, 1, "#fff0db");
+    if (enemy.type === "Mana Leech") {
+      polygon("#80ccff", [[x + 15, y + 2], [x + 17, y + 6], [x + 13, y + 6]]);
+    }
+  }
+
+  function itemSprite(item, x, y) {
+    const category = itemCategories.get(item.type);
+    if (category === "potion") {
+      rect(x + 8, y + 4, 4, 6, "#b7a69e");
+      rect(x + 7, y + 3, 6, 2, "#9a6b54");
+      ellipse(x + 10, y + 12, 5, 5, "#554a59");
+      ellipse(x + 10, y + 13, 4, 3, run?.disguises.get(item.type).color || potionColors[0][1]);
+      rect(x + 7, y + 10, 1, 2, "#dccab5");
+    } else if (category === "scroll") {
+      polygon("#d7b67f", [[x + 5, y + 5], [x + 16, y + 5], [x + 14, y + 15], [x + 3, y + 15]]);
+      rect(x + 6, y + 8, 7, 1, "#967d62");
+      rect(x + 6, y + 11, 5, 1, "#967d62");
+      rect(x + 7, y + 13, 3, 3, "#9e453d");
+    } else if (category === "tome") {
+      rect(x + 4, y + 4, 12, 12, "#6d748d");
+      rect(x + 6, y + 5, 8, 10, "#a0b3c9");
+      rect(x + 9, y + 7, 2, 6, "#45516a");
+      rect(x + 7, y + 9, 6, 2, "#45516a");
+    } else if (category === "weapon") {
+      ctx.strokeStyle = "#b8a28d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y + 16);
+      ctx.lineTo(x + 15, y + 5);
+      ctx.stroke();
+      if (item.type === "Warhammer") rect(x + 9, y + 3, 9, 5, "#a19a9a");
+      else polygon("#d0d8df", [[x + 8, y + 11], [x + 14, y + 4], [x + 17, y + 3], [x + 12, y + 13]]);
+    } else {
+      rect(x + 7, y + 5, 6, 3, "#bd9380");
+      polygon("#a36c38", [[x + 6, y + 8], [x + 14, y + 8], [x + 16, y + 16], [x + 4, y + 16]]);
+      rect(x + 6, y + 11, 8, 3, "#ffb040");
+      rect(x + 9, y + 10, 2, 5, "#ffb040");
+    }
+  }
+
+  function meter(label, value, cap, x, color) {
+    text(label, x, 13);
+    const barX = x + (label === "Torch" ? 47 : 23);
+    rect(barX, 9, 42, 7, "#45353d");
+    rect(barX, 9, 42 * value / cap, 7, color);
+    text(value + "/" + cap, barX + 49, 13, color);
+  }
+
+  function drawHud() {
+    const depth = run.floor.depth;
+    rect(0, 0, width, layout.hud.h, "#211b24");
+    rect(0, 23, width, 1, "#3c303c");
+    rect(0, 44, width, 1, "#3c303c");
+    meter("HP", run.hp, run.maxHp, 14, "#e88b7e");
+    meter("MP", run.mp, run.maxMp, 136, "#92beda");
+    meter("Torch", run.resource, torchMax, 257, "#edb26f");
+    text("F" + depth + " " + floors[depth - 1].name, 445, 13, "#f4d3a4");
+    text("Seed " + run.seed, 645, 13);
+    text("Turn " + run.turn, 791, 13);
+    text("Score " + score(run), 874, 13);
+    spellBook.forEach(spell => {
+      const known = run.learned[spell.slot];
+      const label = known ? spell.name + " (" + spell.cost + ")" : "---";
+      text((spell.slot + 1) + " " + label, 14 + spell.slot * 139, 34,
+        targeting?.spell === spell.slot ? "#ffdb93" : known && run.mp >= spell.cost ? "#b5c5dc" : "#a493a1",
+        "12px monospace", 137);
+    });
+    const names = { haste: "Haste", confused: "Confused", stoneskin: "Stoneskin", rust: "Rust" };
+    const statuses = Object.entries(run.statuses).filter(([, turns]) => turns > 0);
+    text(statuses.map(([key, turns]) => names[key] + " " + turns).join("  "), 577, 34, "#e9ae8f", "12px monospace", 182);
+    text(run.weapon.name + "  " + weaponDamage() + " dmg", 767, 34, "#f4d3a4");
+    drawPack();
+  }
+
+  function drawPack() {
+    if (targeting) {
+      const name = targeting.type === "throw" ? "Throw " + itemName(run, run.pack[targeting.slot]) :
+        spellBook[targeting.spell].name;
+      const confirm = targeting.type === "throw" ? "Enter / T" : "Enter / " + (targeting.spell + 1);
+      const aim = targeting.spell >= 2 ? "" : "Move to aim    ";
+      text(name + "    " + aim + confirm + " to confirm    Esc to cancel", 14, 55, "#f4d3a4");
+      return;
+    }
+    if (packOpen || choosingPotion) rect(0, 45, width, 21, "#4d393e");
+    const label = choosingPotion ? "Throw 1-6" : "Pack (I)";
+    text(label, 14, 55, packOpen || choosingPotion ? "#f4d3a4" : "#a493a1", "12px monospace");
+    const slotWidth = Math.floor((width - 158) / packSize);
+    run.pack.forEach((type, slot) => {
+      const name = type ? itemName(run, type) : "---";
+      text((slot + 1) + " " + name, 93 + slot * slotWidth, 55,
+        type ? "#e4d8ca" : "#a493a1", "12px monospace", slotWidth - 7);
+    });
+    text("? Help", 901, 55, "#a493a1", "12px monospace");
+  }
+
+  function highlight(tile, color, outline = false) {
+    const x = tile.x * tileSize;
+    const y = layout.map.y + tile.y * tileSize;
+    if (outline) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+    } else {
+      rect(x, y, tileSize, tileSize, color);
+    }
+  }
+
+  function drawAim() {
+    if (!targeting) return;
+    if (targeting.spell === 1) {
+      for (const tile of shadowTiles()) highlight(tile, "rgba(75,150,247,.26)");
+      highlight(targeting, validShadow(targeting.x, targeting.y) ? "#ffece0" : "#ff6d63", true);
+    } else if (targeting.spell === 2) {
+      const { x, y } = run.floor.player;
+      for (const [dx, dy] of directions) highlight({ x: x + dx, y: y + dy }, "rgba(89,229,244,.28)");
+    } else if (targeting.spell === 3) {
+      highlight(run.floor.player, "rgba(115,235,146,.34)");
+    } else {
+      const { dx, dy, type } = targeting;
+      const range = type === "throw" ? throwRules.throwRange : spellBook[0].range;
+      const { path, enemy } = projectile(dx, dy, range);
+      for (const tile of path) highlight(tile, "rgba(240,200,105,.30)");
+      if (enemy) highlight(enemy, "#ffcd76", true);
+    }
+  }
+
+  function drawTelegraphs() {
+    for (const enemy of run.floor.enemies) {
+      for (const tile of enemy.lane || []) highlight(tile, "rgba(255,60,60,.35)");
+      if (!enemy.mark) continue;
+      const early = enemy.phase === "windup2";
+      const { x, y } = enemy.mark;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const tile = { x: x + dx, y: y + dy };
+          highlight(tile, early ? "rgba(255,154,48,.35)" : "rgba(255,60,60,.43)");
+          text(early ? "2" : "1", tile.x * tileSize + 13, layout.map.y + tile.y * tileSize + 5,
+            "#fff0db", "bold 9px monospace");
+        }
+      }
+    }
+  }
+
+  function drawFlight(effect, elapsed) {
+    const { kind, origin, path } = effect;
+    const center = tileSize / 2;
+    const cx = x => x * tileSize + center;
+    const cy = y => layout.map.y + y * tileSize + center;
+    if (kind === "bolt" || kind === "stone") {
+      const end = path.at(-1) || { x: origin.x + 0.35 * effect.dx, y: origin.y + 0.35 * effect.dy };
+      ctx.strokeStyle = kind === "bolt" ? "#ffc478" : "#b5b2b9";
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 1 - elapsed / effect.duration;
+      ctx.beginPath();
+      ctx.moveTo(cx(origin.x), cy(origin.y));
+      ctx.lineTo(cx(end.x), cy(end.y));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (kind === "frost" || kind === "mend" || kind === "slam") {
+      const progress = elapsed / effect.duration;
+      ctx.globalAlpha = 1 - progress;
+      if (kind !== "mend") {
+        ctx.strokeStyle = kind === "frost" ? "#8ae3ef" : "#c7a88b";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx(origin.x), cy(origin.y), 4 + 25 * progress, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ellipse(cx(origin.x), cy(origin.y), 9 + 3 * progress, 9 + 3 * progress, "#80e3a2");
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      const progress = elapsed / 30;
+      const index = Math.min(path.length, Math.floor(progress));
+      const from = index ? path[index - 1] : origin;
+      const to = path[index] || from;
+      const fraction = progress - index;
+      ellipse(cx(from.x + (to.x - from.x) * fraction), cy(from.y + (to.y - from.y) * fraction), 3, 3, effect.color);
+      if (index >= path.length - 1) {
+        const end = path.at(-1) || origin;
+        ctx.strokeStyle = effect.color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx(end.x), cy(end.y), 2 + fraction * 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawCreature(enemy, tile, flash = false) {
+    const id = enemy ? enemy.type + ":" + (enemy.warded ? "ward" : "") + ":" +
+      (enemy.phase === "recover" ? "recover" : "") : "knight";
+    const paint = enemy ? () => enemySprite(enemy, 0, 0) : () => knight(0, 0);
+    cachedSprite(id, paint, tile.x * tileSize, layout.map.y + tile.y * tileSize, flash);
+  }
+
+  function drawMap(now) {
+    const { tiles, player, exit, enemies, visible, remembered } = run.floor;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const index = y * cols + x;
+        if (!remembered[index]) continue;
+        const px = x * tileSize;
+        const py = layout.map.y + y * tileSize;
+        const tile = tiles[y][x];
+        cachedSprite(tile + ((x + y * 2) % 3), () => terrain(tile, 0, 0, x, y), px, py);
+        if (x === exit.x && y === exit.y) exitSprite(exit, px, py);
+        if (!visible[index]) rect(px, py, tileSize, tileSize, "rgba(0,0,0,.6)");
+      }
+    }
+    for (const trap of run.floor.traps) {
+      if (!remembered[trap.y * cols + trap.x]) continue;
+      const x = trap.x * tileSize + 10, y = layout.map.y + trap.y * tileSize + 10;
+      const color = ["#503040", "#ff9a30", "#ff3030"][trapPhase(trap, run.turn + 1)];
+      ellipse(x, y, 7, 7, color);
+      ellipse(x, y, 5.5, 5.5, "#241b23");
+      polygon(color, [[x - 4, y + 3], [x, y - 4], [x + 4, y + 3], [x, y + 1]]);
+    }
+    for (const item of run.floor.items) {
+      const index = item.y * cols + item.x;
+      if (!remembered[index]) continue;
+      ctx.globalAlpha = visible[index] ? 1 : 0.4;
+      const color = run.disguises.get(item.type)?.color || "";
+      cachedSprite(item.type + color, () => itemSprite(item, 0, 0),
+        item.x * tileSize, layout.map.y + item.y * tileSize);
+    }
+    ctx.globalAlpha = 1;
+    drawAim();
+    drawTelegraphs();
+    for (const enemy of enemies) {
+      if (visible[enemy.y * cols + enemy.x]) {
+        const x = enemy.x * tileSize;
+        const y = layout.map.y + enemy.y * tileSize;
+        drawCreature(enemy, enemy, effects.some(effect => effect.kind === "flash" && effect.subject === enemy));
+        enemyIntent(enemy, x, y);
+      }
+    }
+    const flash = effects.some(effect => effect.kind === "flash" && effect.subject === "player");
+    const elapsed = animation ? Math.min(animation.duration, now - animation.started) : 0;
+    if (animation?.kind === "blink") {
+      const phase = elapsed / animation.duration;
+      const tile = phase < 0.5 ? animation.origin : player;
+      ctx.globalAlpha = Math.abs(1 - phase * 2);
+      drawCreature(null, tile, flash);
+      ctx.globalAlpha = 1;
+    } else {
+      drawCreature(null, player, flash);
+      if (animation) drawFlight(animation, elapsed);
+    }
+  }
+
+  function drawPlay(now) {
+    drawHud();
+    const map = layout.map;
+    rect(map.x, map.y, map.w, map.h, "#000");
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(map.x, map.y, map.w, map.h);
+    ctx.clip();
+    ctx.translate(shakeOffset(effects, now), 0);
+    drawMap(now);
+    for (const effect of effects) {
+      const elapsed = now - effect.started;
+      if (effect.kind === "stone" || effect.kind === "slam") drawFlight(effect, elapsed);
+      if (effect.kind === "flash" && effect.subject !== "player" && effect.subject.hp <= 0) {
+        const target = effect.subject;
+        if (run.floor.visible[target.y * cols + target.x]) drawCreature(target, target, true);
+      }
+      if (effect.kind !== "number") continue;
+      const { x, y } = effect.tile;
+      if (!run.floor.visible[y * cols + x]) continue;
+      const fraction = elapsed / effect.duration;
+      ctx.globalAlpha = 1 - fraction;
+      text(effect.value, x * tileSize + 2, map.y + y * tileSize - fraction * 16 - effect.lift,
+        effect.color, "bold 11px monospace");
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    drawLog();
+  }
+
+  function drawLog() {
+    const y = layout.log.y;
+    rect(0, y, width, layout.log.h, "#211b24");
+    rect(0, y, width, 1, "#4d3b46");
+    run.log.forEach((message, index) => {
+      const newest = index === run.log.length - 1;
+      const line = 4 - run.log.length + index;
+      if (newest) rect(12, y + 66, 2, 11, "#da9563");
+      text(message, 24, y + 12 + line * 20, newest ? "#f2ddc8" : "#a694a1", "14px monospace");
+    });
+  }
+
+  function panel() {
+    const gradient = ctx.createLinearGradient(0, 0, 0, height);
+    gradient.addColorStop(0, "#2b222a");
+    gradient.addColorStop(1, "#151218");
+    rect(0, 0, width, height, gradient);
+    ctx.strokeStyle = "#553e46";
+    ctx.strokeRect(17.5, 17.5, width - 35, height - 35);
+  }
+
+  function titleArtwork() {
+    ctx.save();
+    ctx.translate(580, 128);
+    rect(0, 0, 280, 420, "#201921");
+    const glow = ctx.createRadialGradient(140, 216, 10, 140, 216, 165);
+    glow.addColorStop(0, "#81432d");
+    glow.addColorStop(1, "#221922");
+    rect(0, 0, 280, 420, glow);
+    polygon("#51343a", [[25, 365], [25, 123], [64, 58], [140, 24], [216, 58], [255, 123], [255, 365]]);
+    polygon("#241a23", [[42, 365], [42, 129], [78, 74], [140, 45], [202, 74], [238, 129], [238, 365]]);
+    const halo = ctx.createRadialGradient(140, 228, 8, 140, 228, 92);
+    halo.addColorStop(0, "#603327");
+    halo.addColorStop(1, "#241a23");
+    ellipse(140, 228, 92, 92, halo);
+    for (const y of [134, 176, 219, 266, 315]) {
+      rect(25, y, 17, 2, "#32242d");
+      rect(238, y, 17, 2, "#32242d");
+    }
+    polygon("#5b4044", [[113, 290], [167, 290], [176, 352], [104, 352]]);
+    rect(91, 352, 98, 11, "#6c5051");
+    polygon("#9c6f60", [[89, 270], [191, 270], [170, 297], [110, 297]]);
+    rect(88, 266, 104, 7, "#bc8d73");
+    ctx.translate(140, 238);
+    ctx.scale(8, 8);
+    flame(0, 0, true);
+    ctx.restore();
+  }
+
+  function drawTitle() {
+    panel();
+    titleArtwork();
+    text("EMBERDEEP", 69, 156, "#f2ddc8", "bold 69px Georgia, serif");
+    rect(72, 209, 82, 2, "#af764f");
+    text("Descend five floors of a cursed keep", 72, 249, "#e2cfc0", "17px monospace");
+    text("and relight the Heartflame.", 72, 275, "#e2cfc0", "17px monospace");
+    text("RUN SEED", 72, 332, "#db9d72", "bold 13px monospace");
+    rect(72, 350, 231, 39, "#120f16");
+    rect(72, 388, 231, 1, "#79544e");
+    text(seedDraft || "_", 83, 370, "#f4ddc7", "bold 19px monospace");
+    text("Type a seed or press Enter to start.", 72, 412, "#c7b1b6", "14px monospace");
+    text("Arrows / WASD / HJKL     Move or bump to fight", 72, 476, "#d3bfc1");
+    text("Y / U / B / N            Move diagonally", 72, 501, "#d3bfc1");
+    text("Space / .                Wait one turn", 72, 526, "#d3bfc1");
+    text("Enter / >                Take stairs or relight", 72, 551, "#d3bfc1");
+    text("1-4 / I / ?              Spells, pack and help", 72, 576, "#d3bfc1");
+    text("Shift+M  Sound " + (meta.muted ? "off" : "on"), 670, 576, "#c7b1b6");
+    drawRecords(72, 615);
+    if (meta.achievements.length) text(meta.achievements.join("  /  "), 72, 640, "#db9d72");
+  }
+
+  function drawRecords(x, y) {
+    text("Deepest " + meta.deepestFloor + "   Wins " + meta.wins + "   Runs " + meta.runs +
+      "   Total kills " + meta.totalKills + "   Best turns " + (meta.bestTurns ?? "--") +
+      "   Best score " + meta.bestScore + (meta.bestSeed ? " (" + meta.bestSeed + ")" : ""),
+    x, y, "#c7b1b6");
+  }
+
+  function drawHelp() {
+    panel();
+    text("Field Guide", 68, 79, "#f2ddc8", "bold 49px Georgia, serif");
+    text("Descend five floors and relight the Heartflame.", 72, 123, "#e2cfc0", "17px monospace");
+    const keys = [
+      "Arrows / WASD / HJKL   Move or bump to attack",
+      "Y / U / B / N         Move diagonally",
+      "Space / .             Wait and gain 1 MP",
+      "1-4                   Select a spell and aim",
+      "Enter / same key      Confirm spell",
+      "I / E, then 1-6       Open pack and use item",
+      "T, slot, aim, Enter   Throw a potion",
+      "G                     Pick up or use if full",
+      "Esc / right-click     Cancel aim or pack",
+      "Enter / >             Descend or relight",
+      "R / Shift+R           Restart or abandon run",
+      "M (Shift+M on title)  Toggle sound"
+    ];
+    keys.forEach((line, i) => text(line, 72, 169 + 24 * i, "#dac6c2", "14px monospace"));
+    const enemies = [
+      ["Grave Rat", "Strike after it steps adjacent."],
+      ["Warded Wisp", "Break its ward with spell damage."],
+      ["Mana Leech", "Hits drain 2 MP."],
+      [sentryType, "Leave its red lane before it fires."],
+      [wardenType, "Leave the marked 3x3 before the slam."]
+    ];
+    enemies.forEach(([type, hint], i) => {
+      const y = 161 + 48 * i;
+      enemySprite({ type, warded: true }, 508, y - 8);
+      text(type, 540, y, "#f4d3a4", "bold 14px monospace");
+      text(hint, 540, y + 19, "#dac6c2");
+    });
+    text("@ Knight   > Stairs   * Heartflame   ^ Trap", 509, 404, "#dac6c2", "12px monospace");
+    text("! Potion   ? Scroll   & Oil   + Tome   / T Weapons", 509, 428, "#dac6c2", "12px monospace");
+    rect(72, 448, 816, 1, "#553e46");
+    text("Red ! means a melee hit next turn. Orange 2 and red 1 count down the Warden's slam.", 72, 475);
+    text("Torch burns 1 per turn. Oil refills it. At zero, sight shrinks and the dark deals damage.", 72, 504);
+    text("Bump hits give 2 MP. Using an unknown potion or scroll identifies its type.", 72, 533);
+    text("Throws give a splash clue. Traps: purple safe, orange next, red active. Enter skips transitions.", 72, 562);
+    text("Press any key to close", 72, 620, "#edb381", "bold 16px monospace");
+  }
+
+  function drawTransition(now) {
+    const transition = effects.find(effect => effect.kind === "transition");
+    const phase = transition ? (now - transition.started) / transition.duration : 1;
+    if (phase < 0.5 && transitionImage) ctx.drawImage(transitionImage, 0, 0, width, height);
+    else drawPlay(now);
+    ctx.globalAlpha = 1 - 2 * Math.abs(phase - 0.5);
+    rect(0, 0, width, height, "#080608");
+    const depth = run.floor.depth;
+    text("FLOOR " + depth, 76, 222, "#db9d72", "bold 15px monospace");
+    text(floors[depth - 1].name, 73, 294, "#f2ddc8", "bold 63px Georgia, serif");
+    text("Enter to continue", 76, 387, "#d4bdbd", "15px monospace");
+    ctx.globalAlpha = 1;
+  }
+
+  function drawSummary() {
+    panel();
+    const { depth } = run.floor;
+    const heading = run.won ? "THE HEARTFLAME BURNS AGAIN" : "YOU HAVE FALLEN";
+    text(heading, 73, 154, run.won ? "#f6c587" : "#e9948a", "bold 43px Georgia, serif");
+    rect(76, 204, 74, 2, "#af764f");
+    const details = [
+      ["Floor reached", depth + " / " + floors[depth - 1].name],
+      ["Turns", run.turn],
+      ["Kills", run.kills],
+      ["Seed", run.seed],
+      ["Score", score(run)],
+      ["Items identified", run.identified.size]
+    ];
+    if (!run.won) details.splice(3, 0, ["Cause of death", run.cause]);
+    details.forEach(([label, value], i) => {
+      const y = 240 + i * 34;
+      text(label, 76, y, "#c6a9ae", "16px monospace");
+      text(String(value), 284, y, "#f0ddca", "16px monospace");
+    });
+    if (run.records.length) text("NEW BEST: " + run.records.join(", "), 76, 491, "#db9d72");
+    if (run.earned.length) text(run.earned.join("  /  "), 76, 517, "#f4d3a4");
+    drawRecords(76, 557);
+    text("R new run  /  ? help  /  M sound " + (meta.muted ? "off" : "on"), 76, 612, "#edb381", "bold 16px monospace");
+  }
+
+  function draw() {
+    frame = null;
+    const now = performance.now();
+    effects = liveEffects(now);
+    const ratio = window.devicePixelRatio || 1;
+    const pixelsWide = Math.round(width * ratio);
+    const pixelsHigh = Math.round(height * ratio);
+    if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+      canvas.width = pixelsWide;
+      canvas.height = pixelsHigh;
+    }
+    ctx.setTransform(pixelsWide / width, 0, 0, pixelsHigh / height, 0, 0);
+    rect(0, 0, width, height, "#0b090e");
+    if (helpOpen) {
+      drawHelp();
+      return;
+    }
+    switch (fsm) {
+      case "TITLE": drawTitle(); break;
+      case "TRANSITION": drawTransition(now); break;
+      case "GAME_OVER":
+      case "VICTORY": {
+        const fade = effects.find(effect => effect.kind === "summary");
+        if (fade) ctx.globalAlpha = (now - fade.started) / fade.duration;
+        drawSummary();
+        ctx.globalAlpha = 1;
+        break;
+      }
+      default: drawPlay(now);
+    }
+    if (animation || effects.length) invalidate();
+  }
+  window.addEventListener("resize", invalidate);
+
+  // Test hook
+  function snapshot() {
+    const current = run || makeRun(seedDraft || titleSeed);
+    const { floor, seed, turn, hp, maxHp, mp, maxMp, resource } = current;
+    const now = performance.now();
+    const running = liveEffects(now);
+    return {
+      screen: stateScreens[fsm], seed, floor: floor.depth, turn, hp, maxHp, mp, maxMp, resource,
+      spells: spellBook.filter(spell => current.learned[spell.slot]).map(({ slot, name, cost }) => ({ slot, name, cost })),
+      player: { ...floor.player },
+      map: { cols, rows, tiles: floor.tiles.map(row => row.join("")) },
+      exit: { ...floor.exit },
+      enemies: floor.enemies.map(({ type, x, y, hp }) => ({ type, x, y, hp })),
+      items: floor.items.map(({ x, y, type }) => ({ x, y, category: itemCategories.get(type), known: isKnown(current, type) })),
+      inventory: current.pack.flatMap((type, slot) => type ? [{
+        slot, category: itemCategories.get(type), name: itemName(current, type),
+        known: isKnown(current, type), throwable: itemCategories.get(type) === "potion"
+      }] : []),
+      log: [...current.log],
+      fx: {
+        shake: shakeOffset(running, now),
+        active: running.length + Number(animation !== null && now - animation.started < animation.duration)
+      },
+      layout: Object.fromEntries(Object.entries(layout).map(([name, rect]) => [name, { ...rect }]))
+    };
+  }
+
+  window.GAME_TEST = {
+    version: 1,
+    newRun: startRun,
+    act(action) { act(action, true); },
+    press(key) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: key === "R", cancelable: true }));
+    },
+    state: snapshot,
+    controls: controls.map(control => ({ ...control })),
+    rules: { ...throwRules },
+    debug: {
+      godMode(on) { if (run) run.godMode = Boolean(on); },
+      gotoFloor(depth) {
+        if (!run || !Number.isInteger(depth) || depth < 1 || depth > floors.length) return;
+        clearTransition();
+        enterFloor(depth);
+        fsm = "PLAYER_INPUT";
+        invalidate();
+      },
+      setHp(value) {
+        if (!run || !Number.isFinite(value) || fsm === "GAME_OVER" || fsm === "VICTORY") return;
+        run.hp = Math.min(run.maxHp, Math.max(0, Math.trunc(value)));
+        if (run.hp === 0) {
+          clearTransition();
+          clearAnimation();
+          resetInput();
+          endDeath("Test damage");
+        }
+        invalidate();
+      },
+      setMp(value) {
+        if (!run || !Number.isFinite(value)) return;
+        run.mp = Math.min(run.maxMp, Math.max(0, Math.trunc(value)));
+        invalidate();
+      },
+      place(type, x, y) {
+        if (!run || !enemyKinds.has(type) || !Number.isInteger(x) || !Number.isInteger(y)) return false;
+        const floor = run.floor;
+        if (!open(floor.tiles, x, y) || enemyAt(floor, x, y) || (floor.player.x === x && floor.player.y === y)) return false;
+        floor.enemies.push(makeEnemy(type, x, y, true));
+        invalidate();
+        return true;
+      },
+      give(type) {
+        if (!run) return -1;
+        if (["weapon", "tome"].includes(itemCategories.get(type))) {
+          claimLoot(type);
+          invalidate();
+          return -1;
+        }
+        const slot = addToPack(type);
+        if (slot >= 0) invalidate();
+        return slot;
+      }
+    }
+  };
+  invalidate();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+PASS  page opens on the title screen (file://)  -- screen=title
+INFO  first trusted key press latency (audio context start)  -- 456 ms
+PASS  '?' on the title opens help without typing into the seed box  -- seed=MX9KRXA8
+PASS  the key that closes help ('x') is swallowed (not typed into the seed)  -- seed=MX9KRXA8
+PASS  Shift+M on the title toggles sound (stored muted true then false)  -- before=null after1=true after2=false
+PASS  plain 'm' on the title types M into the seed and does not mute (dev assumption)  -- seed=R1QAM
+PASS  Enter starts Floor 1 with the typed seed  -- screen=playing seed=R1QAM
+PASS  start meters HP 10/10, MP 6/10, Torch 300 (design 6.1)  -- hp 10/10 mp 6/10 torch 300
+PASS  state().spells lists Ember Bolt 3 and Shadow Step 4 at start  -- [{"slot":0,"name":"Ember Bolt","cost":3},{"slot":1,"name":"Shadow Step","cost":4}]
+PASS  nothing changes while idle for 1.5 s (G3, AC-05)
+PASS  'Space' waits: +1 turn, +1 MP, -1 Torch (AC-07, R7)  -- mp 6->7 torch 300->299
+PASS  '.' waits: +1 turn, +1 MP, -1 Torch (AC-07, R7)  -- mp 7->8 torch 299->298
+PASS  Arrows, WASD, h j k l and y u b n each move 1 tile and cost 1 turn  -- 15 keys tested
+PASS  staging: found a quiet Floor 1 seed (no enemy within 8 tiles, 5-tile straight line from the start)  -- {"seed":"QAQ0","line":{"dx":-1,"dy":0}}
+PASS  staged an awake Grave Rat next to the knight
+PASS  the adjacent rat bites for exactly 1 (R1)  -- hp 10->9
+PASS  right after the hit effects are running (flash / -1 / shake)  -- {"shake":1.9706666666269301,"active":4}
+PASS  screen shake is exactly 0 by 300 ms after the hit (AC-16: 0 within 250 ms)  -- {"shake":0,"active":2} at 309 ms
+PASS  1 s after the hit: shake 0 and no effect running  -- {"shake":0,"active":0}
+PASS  bump melee kills the 2-HP rat with the 2-dmg sword and gives +2 MP (AC-07)  -- mp 7->9; You slay the Grave Rat.
+PASS  an unlearned spell key logs 'You have not learned that spell.' (no turn)  -- You have not learned that spell.
+PASS  Ember Bolt with 2 MP: no targeting, no turn, log says why  -- Not enough MP (3 needed).
+PASS  '1' enters TARGETING for Ember Bolt (no MP or turn spent)  -- screen=targeting
+PASS  Esc cancels Ember Bolt with no MP or turn spent (AC-08)  -- mp 10->10 turn 0->0
+PASS  right-click cancels Ember Bolt with no MP or turn spent  -- screen=playing mp 10 turn 0
+PASS  casting Ember Bolt spends exactly 3 MP and 1 turn  -- mp 10->7 turn 0->1
+PASS  a movement key pressed during the bolt animation is ignored (AC-05)  -- player 24,17
+PASS  Ember Bolt auto-aims at the nearest rat on a line, kills it (4 dmg) and stops there: the rat behind is untouched  -- [{"type":"Grave Rat","x":22,"y":17,"hp":2}]
+PASS  '2' enters TARGETING for Shadow Step (no MP or turn spent)  -- screen=targeting
+PASS  Esc cancels Shadow Step with no MP or turn spent (AC-08)  -- mp 10->10 turn 0->0
+PASS  right-click cancels Shadow Step with no MP or turn spent  -- screen=playing mp 10 turn 0
+PASS  Shadow Step on a wall: 'No footing there.', stays in TARGETING, no MP  -- No footing there.
+PASS  Shadow Step to a visible empty tile 4 away teleports there for exactly 4 MP and 1 turn  -- player 20,17 target 20,17 mp 10->6
+PASS  the Frost Ward and Mending Light tomes add spells 3 and 4 with costs 5 and 4  -- [{"slot":0,"name":"Ember Bolt","cost":3},{"slot":1,"name":"Shadow Step","cost":4},{"slot":2,"name":"Frost Ward","cost":5},{"slot":3,"name":"Mending Light","cost":4}]
+PASS  '3' enters TARGETING for Frost Ward (no MP or turn spent)  -- screen=targeting
+PASS  Esc cancels Frost Ward with no MP or turn spent (AC-08)  -- mp 10->10 turn 0->0
+PASS  right-click cancels Frost Ward with no MP or turn spent  -- screen=playing mp 10 turn 0
+PASS  Frost Ward: 5 MP, kills the adjacent rat, 3 dmg to the Wisp and breaks its ward  -- mp 10->5; [{"type":"Warded Wisp","x":23,"y":17,"hp":2}]
+PASS  the stunned Wisp loses 2 actions (no damage on the cast turn and the next), then burns for 2  -- hp cast 10, +1 10, +2 8
+PASS  after the spell the unwarded Wisp takes melee damage (2 HP left -> slain)  -- You slay the Warded Wisp.
+PASS  '4' enters TARGETING for Mending Light (no MP or turn spent)  -- screen=targeting
+PASS  Esc cancels Mending Light with no MP or turn spent (AC-08)  -- mp 10->10 turn 4->4
+PASS  right-click cancels Mending Light with no MP or turn spent  -- screen=playing mp 10 turn 4
+PASS  Mending Light: +3 HP (5 -> 8) for exactly 4 MP and 1 turn  -- hp 8 mp 10->6
+PASS  staging: found a Floor 1 seed with a potion, a scroll and a third unknown item  -- QAI2
+PASS  stepping on an unknown potion picks it up as part of the move (no extra turn) and logs it  -- You enter the Flooded Cellars. | You pick up Verdant Potion.
+PASS  the picked-up potion is not identified (design 8.4)  -- {"slot":0,"category":"potion","name":"Verdant Potion","known":false,"throwable":true}
+PASS  stepping on an unknown scroll picks it up as part of the move (no extra turn) and logs it  -- You enter the Flooded Cellars. | You pick up Verdant Potion. | You pick up Scroll 'VOTHTIR VOTHDRA'.
+PASS  the picked-up scroll is not identified (design 8.4)  -- {"slot":1,"category":"scroll","name":"Scroll 'VOTHTIR VOTHDRA'","known":false,"throwable":false}
+PASS  using the unknown potion (I + 1) takes 1 turn and logs '<name> is <type> - IDENTIFIED!'  -- Verdant Potion is Mend Wounds - IDENTIFIED!
+INFO  floor potion identified  -- Verdant Potion is Mend Wounds - IDENTIFIED!
+PASS  using the unknown scroll (E + 2) takes 1 turn and logs '<name> is <type> - IDENTIFIED!'  -- Scroll 'VOTHTIR VOTHDRA' is Clairvoyance - IDENTIFIED!
+INFO  floor scroll identified  -- Scroll 'VOTHTIR VOTHDRA' is Clairvoyance - IDENTIFIED!
+INFO  full-pack test  -- no unknown item left on Floor 1; using Floor 2
+PASS  an unknown floor item is available for the full-pack test
+PASS  with a full pack, stepping on an item leaves it there unidentified: 'Pack full. G uses it here.'  -- Pack full. G uses it here.
+PASS  G on it with a full pack uses it on the spot (1 turn) and identifies it (design 8.4)  -- You enter the Ossuary. | Pack full. G uses it here. | You drink Azure Potion. | Azure Potion is Mana Surge - IDENTIFIED!
+INFO  pack mode after a use  -- I + 1 used slot 1 (turn 0->1, pack 2->1); then '2' -> screen playing, turn 2, pack 0 (the pack stayed open: '2' used item 2 instead of selecting Shadow Step)
+PASS  a given potion is unknown and throwable  -- {"slot":0,"category":"potion","name":"Crimson Potion","known":false,"throwable":true}
+PASS  T then the potion's number enters throw aiming (no turn)  -- screen=targeting
+PASS  Esc cancels the throw; the potion stays in the pack
+PASS  the throw costs 1 turn, destroys the potion and logs the splash clue without the name  -- You enter the Flooded Cellars. | The potion shatters. The splash shudders. | You hit the Grave Rat for 1.
+PASS  the potion stops at the first rat (2 -> 1 HP); the rat behind it is untouched (AC-18)  -- [{"type":"Grave Rat","x":23,"y":17,"hp":1},{"type":"Grave Rat","x":22,"y":17,"hp":2}]
+PASS  throwing does not identify (design 8.4, rules.throwIdentifies false)  -- You enter the Flooded Cellars. | The potion shatters. The splash shudders. | You hit the Grave Rat for 1.
+PASS  after the throw a new Haste potion is still unknown
+PASS  GAME_TEST.rules matches design 8.4  -- {"hasThrow":true,"throwIdentifies":false,"throwRange":6}
+PASS  T + a scroll: 'Only potions can be thrown.' (no turn, scroll kept)  -- Only potions can be thrown.
+PASS  a thrown Mana Surge hits the Wisp for 1 and breaks its ward (counts as a spell hit)  -- You enter the Flooded Cellars. | The potion shatters. The splash crackles with mana. | The Warded Wisp's ward breaks. | You hit the Warded Wisp for 1.
+PASS  Mend Wounds: +4 HP (5 -> 9), identified on use  -- hp 9
+PASS  identification covers every later copy of the type  -- Potion of Mend Wounds
+PASS  Mend Wounds at full HP: max HP 10 -> 11 and full heal  -- hp 11/11
+PASS  Mana Surge: +5 MP (3 -> 8)  -- mp 8
+PASS  Haste: the adjacent rat bites on turns 2, 4 and 6 only, then every turn again (design 8.1)  -- bites per turn 0,1,0,1,0,1,1
+PASS  Confusion: the next 4 moves are mirrored, the 5th is normal (design 8.1: 4 turns)  -- moves -1,0 1,0 -1,0 1,0 1,0 from 24,17
+PASS  Stoneskin: the rat's 1-dmg bite deals 0 on the read turn  -- You enter the Flooded Cellars. | You read Scroll 'TIRDRA ZUNMOR'. | Scroll 'TIRDRA ZUNMOR' is Stoneskin - IDENTIFIED! | The Grave Rat bites you for 0.
+PASS  Thunderclap: 2 dmg to self (10 -> 8) and 3 to the adjacent rat (slain)  -- hp 8
+PASS  Thunderclap at 1 HP leaves the knight at 1 HP (no cyanide, R2)  -- hp 1 screen playing
+PASS  Rust: the knight's melee drops to 1 dmg (rat 2 -> 1 HP)  -- Scroll 'VOTHVOTH MORARA' is Rust - IDENTIFIED! | The Grave Rat bites you for 1. | You hit the Grave Rat for 1. | The Grave Rat bites you for 1.
+PASS  Clairvoyance: a far, never-seen wall becomes drawn (remembered)  -- wall 46,14 lum 0 -> 17.7
+PASS  after 3 scroll types are read, the 4th is identified by elimination (design 8.3 clue 4)  -- Scroll 'TIRDRA ZUNMOR' is Stoneskin - IDENTIFIED! | You read Scroll 'VOTHVOTH MORARA'. | Scroll 'VOTHVOTH MORARA' is Rust - IDENTIFIED! | Scroll 'ARAKEL NEMULK' is Thunderclap by elimination - IDENTIFIED!
+PASS  disguises are fixed per seed and differ between seeds (R3)  -- Amber Potion / Scroll 'ULKULK VOTHKEL' ; Amber Potion / Scroll 'TIRTIR ULKTIR' ; Crimson Potion / Scroll 'VOTHVOTH NEMKEL' ; Azure Potion / Scroll 'SEPITH KELARA' ; Amber Potion / Scroll 'ULKULK VOTHKEL'
+PASS  300 waits drain the Torch from 300 to 0 (1 per turn, waiting included)  -- torch 0 turn 300 hp 10
+PASS  Torch warnings at 100, 50 and 0 (design 6.1)  -- {"0":"Darkness swallows you.","50":"The flame is failing!","100":"Your torch gutters."}
+INFO  torch 0 luminance  -- tile 1 away 26.8 -> 26.8; tile 4 away 26.8 -> 10.4
+PASS  at Torch 0 a tile 1 away stays lit and a tile 4 away goes dim (FOV radius 2)  -- 26.8 / 10.4
+PASS  at Torch 0 the dark takes exactly 1 HP every 5 turns (5th and 10th dark turn)  -- 10,10,10,9,9,9,9,9,8,8
+PASS  an Oil Flask refills +80 (0 -> 80, then -1 for the turn)  -- torch 79
+PASS  with the Torch relit the tile 4 away is lit again  -- 10.4 -> 27.2
+PASS  Oil Flask refills cap at 300 (then -1 for the turn)  -- torch 299
+PASS  walked to the Floor 1 stairs with real keys (god mode only for the walk)
+PASS  '>' on the stairs starts the transition to Floor 2 (1 turn)  -- screen=transition
+PASS  the transition ends by itself in about 0.8 s and Floor 2 logs its name  -- 831 ms
+PASS  Floor 2 has the guaranteed tome and weapon on the floor
+PASS  stepping on the tome learns Frost Ward at once (no pack slot)  -- The Warded Wisp's ward breaks. | You hit the Warded Wisp for 4. | You slay the Warded Wisp. | You learn Frost Ward (key 3).
+PASS  stepping on the Longsword does not pick it up: 'Longsword (3 dmg) here - press G to equip.'  -- Longsword (3 dmg) here - press G to equip.
+PASS  G equips the Longsword (1 turn); the Chipped Sword crumbles  -- You slay the Warded Wisp. | You learn Frost Ward (key 3). | Longsword (3 dmg) here - press G to equip. | You equip the Longsword. The Chipped Sword crumbles.
+PASS  Enter descends and a second Enter skips the transition at once  -- walk true at 40,7 exit 40,7; after Enter transition F3; after 2nd Enter playing F3; Longsword (3 dmg) here - press G to equip. | You equip the Longsword. The Chipped Sword crumbles. | Enter to descend the stairs. | You enter the Sunken Chapel.
+INFO  Shift+R during the stairwell transition  -- before: transition F2 seed QAQ0; after: transition F2 seed QAQ0 (ignored)
+PASS  melee on a warded Wisp: 0 dmg, no MP, 'WARDED!' (AC-11)  -- You enter the Flooded Cellars. | WARDED! A spell can break the Wisp's ward. | The Warded Wisp burns you for 2.
+PASS  the Wisp burns for 2  -- hp 10->8
+PASS  Ember Bolt hits the Wisp for 4 and breaks the ward  -- You cast Ember Bolt. | The Warded Wisp's ward breaks. | You hit the Warded Wisp for 4. | The Warded Wisp burns you for 2.
+PASS  after the spell, melee works: the Wisp dies and the hit gives +2 MP  -- mp 3->5; You slay the Warded Wisp.
+PASS  Mana Leech hit: 1 dmg and -2 MP (6 +1 wait -2 = 5)  -- mp 5 hp 9
+PASS  the drain never takes MP below 0 (0 +1 wait -2 -> 0)  -- mp 0
+PASS  in its row within 6: the Sentry locks the lane and does not fire yet  -- A Gargoyle Sentry locks its lane.
+PASS  stepping out of the red lane dodges the stone bolt (D2)  -- hp 10->10
+PASS  after its cooldown the Sentry locks again
+PASS  staying in the locked lane: the bolt deals exactly 3 (30%)  -- hp 10->7
+PASS  the Sentry never moved
+PASS  Warhammer (2) vs the Sentry's armor 1: 1 dmg per hit, 2 after a seeded stun (stagger); the diagonal Sentry never fires  -- damage per hit 1,1,1,2; hp 10
+PASS  staging: found a Floor 5 seed whose route to the arena passes no other enemy within 8 tiles  -- {"seed":"QAW25","gap":9}
+PASS  Floor 5 has one Heart Warden (14 HP) on the threshold of the Heartflame alcove (AC-12)  -- warden 38,5 altar 41,5
+PASS  walked to 4 tiles in front of the Warden with real keys (god mode only for the walk)
+INFO  other enemies within 7 at the arena  -- none
+PASS  '>' off the altar logs 'No stairs here.' and spends no turn (used to clear the log)
+PASS  at distance 3 the Warden stays ready (no windup)
+PASS  at distance 2 the Warden winds up and marks the 3x3 around the knight (no damage yet)  -- The Heart Warden raises its fists.
+PASS  one action later: still no damage (mark shows 1)  -- hp 10
+PASS  staying on the marked tiles: the slam lands 2 turns after the mark for exactly 4 (40%, R1)  -- hp 10->6
+PASS  the action after the slam the Warden recovers ('armor opens')  -- The Heart Warden's armor opens as it recovers.
+PASS  a hit during RECOVER ignores the armor and staggers: 2 + 1 = 3 dmg (CRIT)  -- warden 14->11
+PASS  adjacent and ready again: the Warden marks the knight
+PASS  leaving the 3x3 within the 2 given actions: the slam misses (D2)  -- hp 6->6
+PASS  Longsword (3) against the Warden's armor 2 outside RECOVER deals 1  -- 11->10
+PASS  after Rust is read in sight of it, the Warden has armor 0: rusted Longsword (2) deals 2 (design 8.1 niche)  -- 10->8
+PASS  back at 3 tiles in front of the threshold  -- 35,5
+PASS  Shadow Step from 3 tiles out lands on the first alcove tile (4 away, past the Warden)  -- 39,5
+PASS  two steps reach the altar before the slam lands; no damage taken (bypass, D2)  -- hp 6->6; You cast Shadow Step. | The Heart Warden raises its fists. | Enter to relight the Heartflame. | The Heart Warden slams the marked tiles.
+PASS  Enter on the altar relights the Heartflame: victory (AC-12)  -- screen=victory
+PASS  the win is stored: wins 1, deepest 5, best turns, First Light and Shadow Pilgrim  -- {"runs":1,"wins":1,"deepestFloor":5,"bestTurns":71,"totalKills":0,"bestScore":1229,"bestSeed":"QAW25","achievements":["First Light","Shadow Pilgrim"],"muted":false}
+PASS  M on the victory screen toggles sound
+PASS  R on the victory screen starts Floor 1 of a new seed with full HP  -- 11 ms
+INFO  R restart time from victory  -- 11 ms
+PASS  two rat bites from 2 HP: the run ends (G2)  -- screen=dead
+PASS  '?' opens help over the summary and any key closes it
+PASS  R on the death screen starts Floor 1 of a new seed with full HP in under 1 s (AC-13, D3)  -- MX9KSDXZ -> MX9KSELJ, 6 ms
+INFO  R restart time from death  -- 6 ms (design target < 100 ms)
+PASS  M during play mutes and unmutes (logged, stored)  -- Sound muted. / Sound on.
+PASS  help in play: the key that closes it does not act
+PASS  Shift+R (even while targeting) abandons the run, records it and starts a new seed  -- 6 ms, runs 2->3
+PASS  after a page reload the localStorage records are unchanged (AC-14)  -- {"runs":3,"wins":1,"deepestFloor":5,"bestTurns":71,"totalKills":0,"bestScore":1229,"bestSeed":"QAW25","achievements":["First Light","Shadow Pilgrim"],"muted":false}
+PASS  reload returns to the title screen (no run is saved, G2)
+PASS  ?seed=abc123 shows ABC123 on the title (m1 note 1)  -- seed=ABC123
+PASS  typed abc123 and ?seed=abc123 give the same seed and the same 5 floors (G5)
+PASS  a different seed gives a different Floor 1 (G1)
+INFO  fog luminance  -- visible floor 30.1, remembered floor 11.5, never-seen floor 0 (M1: 30.1 / 11.5 / 9.8)
+PASS  never-seen tiles are black and remembered tiles are dimmed (AC-06)  -- 30.1 / 11.5 / 0
+PASS  remembered floor is clearly distinguishable from never-seen black (m1 note 3)  -- remembered 11.5 vs never-seen 0
+INFO  Floor 5 Rune Traps on the approach or in the alcove  -- 4 of 40 floors QAF0 [{"x":40,"y":8,"c":"charging"}] QAF8 [{"x":38,"y":8,"c":"dormant"}] QAF13 [{"x":40,"y":5,"c":"dormant"}]
+PASS  Rune Trap count per floor matches hazardTable (F3 2, F4 4, F5 3), read from the canvas after Clairvoyance  -- QAT0 F3: 2/2; QAT1 F3: 2/2; QAT2 F4: 4/4; QAT3 F4: 4/4; QAT4 F5: 3/3; QAT5 F5: 3/3; QAT6 F4: 4/4; QAT7 F3: 2/2; QAT8 F3: 2/2; QAT9 F3: 2/2; QAT10 F3: 2/2; QAT11 F3: 2/2
+PASS  staging: found a trap with no enemy within 9 tiles of the route to it  -- QAT11 F3 trap 16,13
+PASS  walked next to a Rune Trap with real keys
+PASS  the trap glows dormant -> charging -> active on a 3-turn cycle  -- charging,active,dormant
+PASS  stepping on the trap: 2 dmg exactly when it showed red beforehand, 0 when purple or orange (honest telegraph, D2)  -- charging:0 dormant:0 active:2 charging:0 dormant:0 active:2
+INFO  generation sweep counters  -- {"floors":1000,"unreachable":0,"near6":0,"budget":0,"types":0,"kit":0,"oil":0,"unknown":0,"startRoomEnemy":1,"startRoomItem":639,"f1HealFar":142,"sentryBad":0,"sentries":421,"alcoveBad":0,"alcoveEnemy":13,"alcoveItem":0,"approachEnemy":8,"approachItem":12,"landingBlocked":1,"nondet":0,"minCheb":3,"minWalk":3,"walkUnder6":26}
+INFO  generation sweep examples  -- {"alcoveEnemy":["SW10O7 Mana Leech","SW1P43 Mana Leech","SW2VVW Warded Wisp+Mana Leech"],"startRoomItem":["SWD F1","SWD F2","SWD F4"],"startRoomEnemy":["SWIBXD F2 room {\"x0\":28,\"x1\":34,\"y0\":3,\"y1\":10,\"w\":7,\"h\":8} start 31,6 [{\"type\":\"Warded Wisp\",\"x\":33,\"y\":10,\"hp\":5}]"],"sentryBad":[],"walkUnder6":["SWICA F2 Grave Rat walk 5 offset 5,2","SW10O7 F5 Mana Leech walk 5 offset -5,-1","SW1J04 F4 Grave Rat walk 5 offset -3,4"]}
+PASS  1000 floors: exit and every item reachable, no enemy within 6 (Manhattan) of the start (AC-04)  -- unreachable 0, near 0
+PASS  same seed regenerates identical floors, enemies and items (200 floor pairs, G5)  -- mismatches 0
+PASS  enemy points equal enemyBudget (4/6/9/12/14) and types come from each floor's enemyTable  -- budget 0, types 0
+PASS  Oil Flasks = resourcePickups, unknown items within itemCount, tome + weapon on F2 and F3 only  -- oil 0, unknown 0, kit 0
+PASS  every Gargoyle Sentry stands in a room (open 3x3), 8+ (Manhattan) from the start and the threshold  -- sentryBad 0 of 421
+INFO  enemies inside the start-room rectangle (approximate: the rectangle can swallow a corridor that runs along a room edge)  -- 1 of 1000 floors
+FAIL  Floor 1 has a potion within 12 steps that lies outside the start room (levels.md: Mend Wounds outside the start room)  -- missing 142
+PASS  F5: 3x3 alcove, Warden on the threshold 3 from the altar, 4-tile approach (200 floors)  -- bad 0
+FAIL  F5: no other enemy inside the alcove or on the 4 approach tiles (design 7.2 / levels.md core arena)  -- alcove 13/200 (landing tile blocked 1), approach 8/200
+FAIL  the start room is clear of pickups (levels.md fairness: 'keep the room clear of enemies, traps and pickups')  -- 639/1000 floors
+INFO  closest enemy at floor start  -- min Chebyshev 3, min 8-dir walk 3, enemies under 6 walking steps: 26
+INFO  SW10O7 F5 at spawn  -- Warden 4,11; altar 4,14; inside the alcove: [{"type":"Mana Leech","x":5,"y":13,"hp":4}]
+PASS  SW10O7 Floor 5 (real keys): from 3 tiles out the Shadow Step lands on the first alcove tile  -- walk true; landing 4,12 holds nothing; after Enter: playing, player 4,12, log 'The Heart Warden raises its fists.'
+INFO  SW10O7 bypass with the alcove Leech  -- HP 10 -> 9 (landing) -> 7 (on the altar); MP 10 -> 0; on altar: true; log: Enter to relight the Heartflame. | The Mana Leech bites you for 1. | The Heart Warden slams the marked tiles. | Heart Warden slays the Mana Leech.
+FAIL  SW10O7: the designed Shadow Step bypass (land, walk 2 tiles to the altar) takes no damage (design 7.2 / 7.4, D2)  -- HP 10 -> 7; Enter to relight the Heartflame. | The Mana Leech bites you for 1. | The Heart Warden slams the marked tiles. | Heart Warden slays the Mana Leech.
+INFO  SWD Floor 1 start  -- player 3,15; items within 3 tiles: [{"x":1,"y":13,"category":"potion","known":false},{"x":2,"y":13,"category":"scroll","known":false}]
+PASS  GAME_TEST.controls lists every key of the brief's controls table  -- 72 entries
+PASS  zero console errors during the session
+PASS  zero page errors during the session
+PASS  zero network requests during the session
+Screenshots: r01-title.png, r02-help-on-title.png, r03-title-typed-seed.png, r04-floor1-start-hud.png, r05-hit.png, r06-hit-plus-1s.png, r07-preview-ember-bolt.png, r07-preview-shadow-step.png, r08-shadow-step-cursor.png, r07-preview-frost-ward.png, r07-preview-mending-light.png, r09-pack-open.png, r10-after-use-identified.png, r10b-pack-after-use.png, r11-throw-aim.png, r12-clairvoyance.png, r13-torch-zero.png, r14-transition.png, r15-floor2.png, r15b-longsword-equipped.png, r16-wisp-warded.png, r17-wisp-unwarded.png, r18-leech.png, r19-sentry-lane.png, r20-floor5-warden.png, r21-warden-mark-2.png, r22-warden-mark-1.png, r23-warden-recover.png, r24-shadow-step-into-alcove.png, r25-victory.png, r26-death-summary.png, r27-help-on-death.png, r28-after-r.png, r29-help-in-play.png, r30-title-records-after-reload.png, r31-url-seed-hud.png, r32-fog.png, r33-rune-trap.png, r34-alcove-enemy-blocks-bypass.png, r34b-alcove-landing-next-to-leech.png, r34c-alcove-on-altar.png, r35-start-room-item.png
+PLAY FAIL (4 of 157 checks failed)

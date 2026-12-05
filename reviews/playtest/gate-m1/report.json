@@ -1,0 +1,168 @@
+{
+  "game": "output\\game\\index.html",
+  "date": "2026-12-04T21:42:12.477Z",
+  "verdict": "PASS",
+  "results": [
+    {
+      "pass": true,
+      "name": "window.GAME_TEST exists",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "no U+FFFD (corrupted text) in the page",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "newRun starts on floor 1",
+      "detail": "screen=playing floor=1"
+    },
+    {
+      "pass": true,
+      "name": "seed in state matches newRun seed (alphanumeric)",
+      "detail": "seed=SEED1234"
+    },
+    {
+      "pass": true,
+      "name": "same seed gives the same 5 floors (G5)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "different seed gives different floors (G1)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "the 5 floors of one run are all different",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "exit reachable on 150 floors (30 seeds x 5)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "no enemy spawns within 6 tiles of the player (D2)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "nothing changes while the player is idle for 1.5 s (G3)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "no visual effects running at rest",
+      "detail": "{\"shake\":0,\"active\":0}"
+    },
+    {
+      "pass": true,
+      "name": "state.layout has canvas, map, hud and log rects",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "message log does not cover the map",
+      "detail": "map={\"x\":0,\"y\":68,\"w\":960,\"h\":520} log={\"x\":0,\"y\":592,\"w\":960,\"h\":84}"
+    },
+    {
+      "pass": true,
+      "name": "HUD does not cover the map",
+      "detail": "map={\"x\":0,\"y\":68,\"w\":960,\"h\":520} hud={\"x\":0,\"y\":0,\"w\":960,\"h\":66}"
+    },
+    {
+      "pass": true,
+      "name": "HUD and log do not overlap",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "map, HUD and log fit inside the canvas",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "map rect holds every row and column",
+      "detail": "48x26 tiles @ 20px vs 960x520"
+    },
+    {
+      "pass": true,
+      "name": "god-mode bot reaches the core on floor 5 and wins",
+      "detail": "turn 231"
+    },
+    {
+      "pass": true,
+      "name": "screen shake and hit effects stop within 1.5 s of a hit",
+      "detail": "{\"shake\":0,\"active\":0}"
+    },
+    {
+      "pass": true,
+      "name": "normal bot run ends in death or victory within 3000 actions",
+      "detail": "ended on dead, floor 4, 148 actions"
+    },
+    {
+      "pass": true,
+      "name": "normal bot result (info)",
+      "detail": "dead on floor 4, deepest 4, turn 147"
+    },
+    {
+      "pass": true,
+      "name": "death screen is reached (G2)",
+      "detail": "screen=dead"
+    },
+    {
+      "pass": true,
+      "name": "R restarts on floor 1 in under 1 s (D3)",
+      "detail": "7 ms, screen=playing"
+    },
+    {
+      "pass": true,
+      "name": "restart uses a new seed",
+      "detail": "old REAL777, new MX9IEHV5"
+    },
+    {
+      "pass": true,
+      "name": "restart gives full HP (no carry-over, G2)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "spell section skipped (--skip spells, M1 only)"
+    },
+    {
+      "pass": true,
+      "name": "throw section skipped (--skip throw)"
+    },
+    {
+      "pass": true,
+      "name": "GAME_TEST.controls lists the controls table",
+      "detail": "72 entries"
+    },
+    {
+      "pass": true,
+      "name": "every control key runs without a page error",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "zero console errors",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "zero page errors",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "zero network requests",
+      "detail": ""
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "network": []
+}

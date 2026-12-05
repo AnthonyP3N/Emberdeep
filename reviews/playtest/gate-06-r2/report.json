@@ -1,0 +1,205 @@
+{
+  "game": "output\\game\\index.html",
+  "date": "2026-12-04T23:04:46.981Z",
+  "verdict": "PASS",
+  "results": [
+    {
+      "pass": true,
+      "name": "window.GAME_TEST exists",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "no U+FFFD (corrupted text) in the page",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "newRun starts on floor 1",
+      "detail": "screen=playing floor=1"
+    },
+    {
+      "pass": true,
+      "name": "seed in state matches newRun seed (alphanumeric)",
+      "detail": "seed=SEED1234"
+    },
+    {
+      "pass": true,
+      "name": "same seed gives the same 5 floors (G5)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "different seed gives different floors (G1)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "the 5 floors of one run are all different",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "exit reachable on 150 floors (30 seeds x 5)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "no enemy spawns within 6 tiles of the player (D2)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "nothing changes while the player is idle for 1.5 s (G3)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "no visual effects running at rest",
+      "detail": "{\"shake\":0,\"active\":0}"
+    },
+    {
+      "pass": true,
+      "name": "state.layout has canvas, map, hud and log rects",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "message log does not cover the map",
+      "detail": "map={\"x\":0,\"y\":68,\"w\":960,\"h\":520} log={\"x\":0,\"y\":592,\"w\":960,\"h\":84}"
+    },
+    {
+      "pass": true,
+      "name": "HUD does not cover the map",
+      "detail": "map={\"x\":0,\"y\":68,\"w\":960,\"h\":520} hud={\"x\":0,\"y\":0,\"w\":960,\"h\":66}"
+    },
+    {
+      "pass": true,
+      "name": "HUD and log do not overlap",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "map, HUD and log fit inside the canvas",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "map rect holds every row and column",
+      "detail": "48x26 tiles @ 20px vs 960x520"
+    },
+    {
+      "pass": true,
+      "name": "god-mode bot reaches the core on floor 5 and wins",
+      "detail": "turn 239"
+    },
+    {
+      "pass": true,
+      "name": "screen shake and hit effects stop within 1.5 s of a hit",
+      "detail": "{\"shake\":0,\"active\":0}"
+    },
+    {
+      "pass": true,
+      "name": "normal bot run ends in death or victory within 3000 actions",
+      "detail": "ended on dead, floor 2, 89 actions"
+    },
+    {
+      "pass": true,
+      "name": "normal bot result (info)",
+      "detail": "dead on floor 2, deepest 2, turn 88"
+    },
+    {
+      "pass": true,
+      "name": "death screen is reached (G2)",
+      "detail": "screen=dead"
+    },
+    {
+      "pass": true,
+      "name": "R restarts on floor 1 in under 1 s (D3)",
+      "detail": "398 ms, screen=playing"
+    },
+    {
+      "pass": true,
+      "name": "restart uses a new seed",
+      "detail": "old REAL777, new MX9LCOI6"
+    },
+    {
+      "pass": true,
+      "name": "restart gives full HP (no carry-over, G2)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "state.spells lists at least the 2 starting spells",
+      "detail": "2 spells"
+    },
+    {
+      "pass": true,
+      "name": "pressing 1 enters targeting mode",
+      "detail": "screen=targeting"
+    },
+    {
+      "pass": true,
+      "name": "Esc cancels targeting with no turn or MP spent",
+      "detail": "screen=playing turn 0->0 mp 10->10"
+    },
+    {
+      "pass": true,
+      "name": "casting Ember Bolt spends 3 MP and one turn",
+      "detail": "mp 10->7, turn 0->1"
+    },
+    {
+      "pass": true,
+      "name": "casting Shadow Step spends 4 MP and one turn",
+      "detail": "mp 10->6, turn 0->1"
+    },
+    {
+      "pass": true,
+      "name": "throw test setup (straight 5-tile line, enemy and item names)",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "debug.place and debug.give work for the throw test",
+      "detail": "placed=true slot=0"
+    },
+    {
+      "pass": true,
+      "name": "thrown item stops at the first enemy in its path",
+      "detail": "item landed at or before the enemy"
+    },
+    {
+      "pass": true,
+      "name": "throwing does not identify an item unless the design says so",
+      "detail": "rules.throwIdentifies=false, identified after throw=false"
+    },
+    {
+      "pass": true,
+      "name": "GAME_TEST.controls lists the controls table",
+      "detail": "72 entries"
+    },
+    {
+      "pass": true,
+      "name": "every control key runs without a page error",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "zero console errors",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "zero page errors",
+      "detail": ""
+    },
+    {
+      "pass": true,
+      "name": "zero network requests",
+      "detail": ""
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "network": []
+}
