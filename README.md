@@ -1,5 +1,7 @@
 # Pixel Herd Studio: a one-person AI game studio
 
+Agents Live Website: https://anthonyp3n.github.io/Emberdeep/output/game/
+
 CS4680 Assignment 5. I am the boss. A team of five AI agents, running in separate [Herdr](https://herdr.dev) panes with **Claude Code** and **Codex**, designs, builds and tests a small browser **tactical roguelike** with melee and spells: procedurally generated decks, permadeath, turn-based grid play, HP / MP / Torch meters and use-to-identify items. I only talk to the Producer.
 
 The request is [brief.md](brief.md) (v2, "Emberdeep": a knight descends a cursed keep to relight the Heartflame). It is written to work in two modes: in **TEAM MODE** the Producer routes its sections to roles (`<team_routing>`) and QA scores the `AC-01` to `AC-21` acceptance criteria; in **SOLO MODE** the same text is the single-prompt baseline, with its own step-by-step workflow and self-verification. Both modes produce the same files and test hook, so the same check and playtest score both. The original brief is archived in `docs/archive/`.
