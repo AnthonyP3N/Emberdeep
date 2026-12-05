@@ -1,6 +1,7 @@
 # Pixel Herd Studio: a one-person AI game studio
 
 Agents Live Website: https://anthonyp3n.github.io/Emberdeep/output/game/
+One Prompt Website: https://anthonyp3n.github.io/emberdeep-oneprompt/game/index.html
 
 CS4680 Assignment 5. I am the boss. A team of five AI agents, running in separate [Herdr](https://herdr.dev) panes with **Claude Code** and **Codex**, designs, builds and tests a small browser **tactical roguelike** with melee and spells: procedurally generated decks, permadeath, turn-based grid play, HP / MP / Torch meters and use-to-identify items. I only talk to the Producer.
 
